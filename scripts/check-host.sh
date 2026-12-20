@@ -72,7 +72,12 @@ for tool in gcc git curl bazel rustup; do
   command -v "$tool" > /dev/null && ok "$tool is installed" || bad "$tool is missing: run make setup"
 done
 
-[ -f "$RATTLE_SRC/rattle/bootstrap.sh" ] && ok "Rattle is cloned in rattle-src/" ||
+if [[ $RATTLE_SRC =~ [[:space:]] ]]; then
+  bad "Rattle's path has a space, which its build scripts can't handle: $RATTLE_SRC." \
+    "Move this folder, or set PG_RATTLE_SRC to a path without spaces and run make setup."
+fi
+
+[ -f "$RATTLE_SRC/rattle/bootstrap.sh" ] && ok "Rattle is cloned in $RATTLE_SRC" ||
   bad "Rattle is not cloned: run make setup"
 
 if [ "$failed" -ne 0 ]; then

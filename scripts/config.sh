@@ -18,7 +18,9 @@ BAZELISK_SHA256=37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1
 
 # Where things live, relative to the repository root.
 PLAYGROUND_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-RATTLE_SRC=$PLAYGROUND_ROOT/rattle-src
+# PG_RATTLE_SRC puts Rattle elsewhere. Rattle's scripts can't handle a path
+# with a space in it, so use this if this folder's path has one.
+RATTLE_SRC=${PG_RATTLE_SRC:-$PLAYGROUND_ROOT/rattle-src}
 STATE_DIR=$PLAYGROUND_ROOT/.playground
 
 export PATH=$HOME/.local/bin:$HOME/.cargo/bin:$PATH
