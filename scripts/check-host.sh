@@ -28,7 +28,7 @@ cores=$(nproc)
 if [ "$cores" -ge 8 ]; then
   ok "$cores cores"
 else
-  warn "$cores cores: a build will be slow. Pick the 8-core machine type or larger."
+  warn "$cores cores: the build will be slow (many hours)."
 fi
 
 mem_kib=$(awk '/^MemTotal/ { print $2 }' /proc/meminfo)
@@ -42,8 +42,11 @@ elif [ "$mem_gib" -ge 30 ]; then
   # The 8-core codespace reports a little under 32 GiB.
   warn "$mem_gib GiB of memory, $((swap_kib / 1024 / 1024)) GiB of swap: enough on paper, but tight." \
     "If the build is killed for memory, see Troubleshooting in the README."
+elif [ "$mem_gib" -ge 12 ]; then
+  warn "$mem_gib GiB of memory: Rattle asks for 32 GiB, so the build uses low-memory mode" \
+    "(fewer parallel jobs: slower, and experimental)."
 else
-  bad "$mem_gib GiB of memory: building Rattle needs 32 GiB. Pick the 8-core machine type or larger."
+  bad "$mem_gib GiB of memory: even low-memory mode needs about 12 GiB. Pick the 4-core machine type or larger."
 fi
 
 need_gb=$([ "$mode" = --use ] && echo 10 || echo 30)

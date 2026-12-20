@@ -13,8 +13,15 @@
 #   build.sh --progress    follow the log
 #   build.sh --status      list the stages that are done
 #
+# On less than 30 GiB of memory (such as the 4-core / 16 GB codespace, the
+# largest a free account may get), it runs in low-memory mode: it caps how many
+# compiler processes run at once, by memory, so the build is slower but fits.
+#
+# It logs each stage's time and peak memory to .playground/stats.tsv.
+#
 # Environment: PG_FORCE=1 builds even if check-host.sh fails. PG_NO_SWAP=1
-# skips adding a swap file on machines with 32 GiB or less.
+# skips adding a swap file on machines with 32 GiB or less. PG_JOBS=N sets the
+# number of parallel compiler processes in low-memory mode.
 
 set -euo pipefail
 # shellcheck source=scripts/config.sh
@@ -153,19 +160,69 @@ pg_remove_swap() {
 
 pg_add_swap
 
+# --- Low-memory mode --------------------------------------------------------------
+
+# The memory this build may use: the machine's, or its cgroup's limit if lower
+# (a container's, or a `systemd-run -p MemoryMax=` scope's).
+PG_CGROUP=/sys/fs/cgroup$(awk -F: '$1 == "0" { print $3 }' /proc/self/cgroup 2> /dev/null)
+pg_limit_kib() {
+  local total limit
+  total=$(awk '/^MemTotal/ { print $2 }' /proc/meminfo)
+  limit=$(cat "$PG_CGROUP/memory.max" 2> /dev/null || echo max)
+  if [[ $limit =~ ^[0-9]+$ ]] && [ $((limit / 1024)) -lt "$total" ]; then
+    echo $((limit / 1024))
+  else
+    echo "$total"
+  fi
+}
+
+# Memory in use by this build: its cgroup's, or else the whole machine's.
+pg_used_kib() {
+  if [ -r "$PG_CGROUP/memory.current" ]; then
+    echo $(($(cat "$PG_CGROUP/memory.current") / 1024))
+  else
+    awk '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } END { print t - a }' /proc/meminfo
+  fi
+}
+
+PG_LIMIT_KIB=$(pg_limit_kib)
+PG_LOW_MEMORY=
+if [ "$PG_LIMIT_KIB" -lt $((30 * 1024 * 1024)) ]; then
+  PG_LOW_MEMORY=1
+  # Rattle's first stage reserves up to 4 GiB a job; leave room for the rest.
+  PG_JOBS=${PG_JOBS:-$((PG_LIMIT_KIB / (5 * 1024 * 1024)))}
+  [ "$PG_JOBS" -ge 1 ] || PG_JOBS=1
+  [ "$PG_JOBS" -le "$(command nproc)" ] || PG_JOBS=$(command nproc)
+  pg_say "Low-memory mode: $((PG_LIMIT_KIB / 1024 / 1024)) GiB, so at most $PG_JOBS compiler processes at once"
+  echo "This is experimental: Rattle asks for 32 GiB. It is slower, and may still run out."
+  export JOBS=$PG_JOBS CARGO_BUILD_JOBS=$PG_JOBS
+  # Rattle's steps size their parallelism with nproc; this makes them use PG_JOBS.
+  nproc() { echo "$PG_JOBS"; }
+  export -f nproc
+  export PG_JOBS
+fi
+
 # --- Heartbeat ------------------------------------------------------------------
 
-# Rattle says a healthy build can print nothing for an hour, so this prints a
-# line every 5 minutes to show that it is still going.
+# Every 5 seconds it records the stage's peak memory in .playground/peak-STAGE.
+# Rattle says a healthy build can print nothing for an hour, so every 5 minutes
+# it also prints a line to show that it is still going.
 PG_CURRENT=$STATE_DIR/current-stage
+pg_gib() { awk -v k="$1" 'BEGIN { printf "%.1f", k / 1048576 }'; }
 pg_heartbeat() {
-  local started=$SECONDS used total
-  while sleep 300; do
-    used=$(awk '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } END { printf "%.1f", (t - a) / 1048576 }' /proc/meminfo)
-    total=$(awk '/^MemTotal/ { printf "%.1f", $2 / 1048576 }' /proc/meminfo)
+  local started=$SECONDS tick=0 used stage peak
+  while sleep 5; do
+    used=$(pg_used_kib)
+    stage=$(cat "$PG_CURRENT" 2> /dev/null || true)
+    if [ -n "$stage" ]; then
+      peak=$(cat "$STATE_DIR/peak-${stage#stage }" 2> /dev/null || echo 0)
+      [ "$used" -le "$peak" ] || echo "$used" > "$STATE_DIR/peak-${stage#stage }"
+    fi
+    tick=$((tick + 1))
+    [ $((tick % 60)) -eq 0 ] || continue
     printf '[%s] still working: %s, %s so far, memory %s/%s GiB, load %s\n' \
-      "$(pg_now)" "$(cat "$PG_CURRENT" 2> /dev/null)" "$(pg_hms $((SECONDS - started)))" \
-      "$used" "$total" "$(cut -d ' ' -f 1 /proc/loadavg)"
+      "$(pg_now)" "$stage" "$(pg_hms $((SECONDS - started)))" \
+      "$(pg_gib "$used")" "$(pg_gib "$PG_LIMIT_KIB")" "$(cut -d ' ' -f 1 /proc/loadavg)"
   done
 }
 pg_heartbeat &
@@ -186,6 +243,29 @@ cd "$RATTLE_SRC/rattle"
 source bootstrap/steps.sh
 # antt trusts its cache, so each build keeps its own, as bootstrap.sh does.
 export ANTT_CACHE_DIR=$PWD/build/stage1/antt-cache
+
+# Rattle's `compile` starts each crate's object step in the background without
+# a limit, so on a big crate graph many run at once. In low-memory mode, this
+# runs the same steps in the same order, with at most PG_JOBS object steps at
+# a time, and each crate's interfaces before the next crate starts.
+pg_compile_bounded() {
+  local crate job running=()
+  for crate in $(crates "$3"); do
+    echo "  $(name "$crate")"
+    while [ ${#running[@]} -ge "$PG_JOBS" ]; do
+      wait "${running[0]}"
+      running=("${running[@]:1}")
+    done
+    source_step "$1" "$2" "$crate" "${4:-object}" &
+    running+=($!)
+    source_step "$1" "$2" "$crate" interface
+    source_step "$1" "$2" "$crate" codegen-interface
+  done
+  for job in "${running[@]}"; do wait "$job"; done
+}
+if [ -n "$PG_LOW_MEMORY" ]; then
+  compile() { pg_compile_bounded "$@"; }
+fi
 
 # A stage that is run again starts from an empty folder.
 pg_fresh() {
@@ -262,11 +342,17 @@ for pg_index in "${!PG_STAGES[@]}"; do
   else
     pg_say "Stage $pg_stage of 5: ${PG_ABOUT[$pg_stage]}"
   fi
+  rm -f "$STATE_DIR/peak-$pg_stage"
   echo "stage $pg_stage" > "$PG_CURRENT"
   pg_started=$SECONDS
   "pg_stage_$pg_stage"
   date '+%Y-%m-%d %H:%M' > "$STATE_DIR/stage-$pg_stage.done"
-  echo "Stage $pg_stage took $(pg_hms $((SECONDS - pg_started)))."
+  pg_peak=$(cat "$STATE_DIR/peak-$pg_stage" 2> /dev/null || echo 0)
+  echo "Stage $pg_stage took $(pg_hms $((SECONDS - pg_started))), peak memory $(pg_gib "$pg_peak") GiB."
+  [ -f "$STATE_DIR/stats.tsv" ] ||
+    printf 'stage\tseconds\tpeak_gib\tlimit_gib\tcores\tjobs\n' > "$STATE_DIR/stats.tsv"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$pg_stage" $((SECONDS - pg_started)) "$(pg_gib "$pg_peak")" \
+    "$(pg_gib "$PG_LIMIT_KIB")" "$(command nproc)" "${PG_JOBS:-all}" >> "$STATE_DIR/stats.tsv"
 done
 rm -f "$PG_CURRENT"
 
