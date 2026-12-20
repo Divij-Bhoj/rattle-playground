@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Calls the three verified functions and prints what they return.
+//!
+//! This file uses the Rust dialect, so it can print with `println!` without
+//! contracts of its own. Rattle still proves it memory safe; the contracts that
+//! matter are on the three functions it calls.
+
+#![dialect(Rust)]
+
+fn main() {
+    println!("max(3, 7) = {}", max_of_two::max(3, 7));
+    println!("max(200, 9) = {}", max_of_two::max(200, 9));
+
+    let values = [10, 20, 30, 40, 50];
+    println!("safe_get(values, 2) = {:?}", safe_get::safe_get(&values, 2));
+    println!("safe_get(values, 9) = {:?}", safe_get::safe_get(&values, 9));
+
+    println!("binary_search(values, 40) = {:?}", binary_search::binary_search(&values, 40));
+    println!("binary_search(values, 35) = {:?}", binary_search::binary_search(&values, 35));
+}

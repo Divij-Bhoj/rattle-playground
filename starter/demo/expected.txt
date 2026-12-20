@@ -1,0 +1,6 @@
+max(3, 7) = 7
+max(200, 9) = 200
+safe_get(values, 2) = Some(30)
+safe_get(values, 9) = None
+binary_search(values, 40) = Some(3)
+binary_search(values, 35) = None
