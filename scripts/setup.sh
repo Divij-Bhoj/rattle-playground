@@ -56,7 +56,8 @@ else
 fi
 
 say "Rust toolchain for AnTT (the first run downloads a nightly)"
-(cd "$RATTLE_SRC/antt" && rustup target add x86_64-unknown-linux-musl)
+# With no argument, `rustup toolchain install` installs what rust-toolchain.toml names.
+(cd "$RATTLE_SRC/antt" && rustup toolchain install && rustup target add x86_64-unknown-linux-musl)
 
 say "Setup done"
 cat << 'EOF'
