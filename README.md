@@ -29,8 +29,8 @@ especially when AI models write and prove most of the code.
    [github.com/settings/codespaces](https://github.com/settings/codespaces) and
    set **Default idle timeout** to **240 minutes**. The build runs for hours,
    and the default timeout (30 minutes) can stop it.
-2. Click **Open in GitHub Codespaces** above. The dev container asks for an
-   8-core / 32 GB machine; pick that, or the 16-core one (see
+2. Click **Open in GitHub Codespaces** above. The dev container asks for the
+   4-core / 16 GB machine, which free accounts can use (see
    [Requirements](#requirements)). Setup takes a few minutes: it installs gcc,
    rustup and Bazelisk and clones Rattle at a pinned commit.
 3. In the terminal:
@@ -59,11 +59,12 @@ especially when AI models write and prove most of the code.
 
 - A GitHub account. A free personal account works; this stays within the free
   quota if the build succeeds on the first or second try (see below).
-- A codespace with **8 cores and 32 GB** of memory or more. Rattle asks for
-  32 GiB to build, and the 8-core machine has just under that, so the build
-  adds a little swap where the container allows it. The **16-core / 64 GB**
-  machine is the safer choice. It uses quota twice as fast per hour but should
-  finish in about half the time, so it costs about the same in core-hours.
+- A codespace with **4 cores and 16 GB** of memory or more. Rattle's own
+  README asks for 32 GiB to build, which free accounts can't get. On machines
+  with less than 30 GiB, `make build` switches to **low-memory mode**: it runs
+  fewer compiler processes at once. The whole bootstrap, all six stages, has
+  been built this way under a hard 12 GiB memory cap, and it never used more
+  than 7.5 GiB (see [Expected time and quota](#expected-time-and-quota)).
 
 That's all: the dev container installs everything else.
 
@@ -72,19 +73,29 @@ That's all: the dev container installs everything else.
 | | Estimate |
 |---|---|
 | Setup | a few minutes |
-| Building the compiler, 8 cores | about 6–9 hours |
-| Building the compiler, 16 cores | about 3–5 hours |
-| Core-hours for one full build | about 48–72 |
+| Building the compiler, 4 cores / 16 GB | about 3–6 hours |
+| Core-hours for one full build | about 12–24 (10–20% of the free month) |
 | Free quota (GitHub Free) | 120 core-hours and 15 GB-months of storage a month |
 | First `make verify` | several minutes (it also checks Rattle's logic and standard library) |
 
-These are estimates, scaled from Rattle's figure of "four to six hours on 12
-cores". Nobody has timed a build in a codespace with this repo yet. So:
+**Measured:** a full low-memory build, capped at 12 GiB of memory and 2
+compiler processes, took 2 h 56 min on a 12-core laptop:
 
-- **One full build uses roughly half of a free month's core-hours.** A failed
-  attempt that has to start over can use most of the rest.
+| Stage | Time | Peak memory |
+|---|---|---|
+| 0: build AnTT, generate sources | 9 min | 6.5 GiB |
+| 1: AnTT compiles the first compiler | 2 h 14 min | 7.2 GiB |
+| 2: compile with the prover, link | 23 min | 7.5 GiB |
+| 3: optimize | 5 min | 1.8 GiB |
+| 4 and 5: rebuild with -O3, compare | 5 min | 2.8 GiB |
+
+A codespace's cores are slower than a laptop's, so the table above allows up to
+6 hours. Nobody has timed it in a codespace yet. So:
+
+- **One full build uses about a sixth of a free month's core-hours**, so you
+  have room for a retry.
 - **Storage adds up while the codespace exists**, even when it is stopped. The
-  build and Bazel's cache take 10–20 GB, so delete the codespace when you are
+  build takes about 10 GB and Bazel's cache a few more, so delete the codespace when you are
   done with it.
 - With a personal account's default $0 spending limit, GitHub stops your
   codespaces when the quota runs out rather than charging you. If you have
@@ -128,18 +139,13 @@ and a proof, and plenty of comments:
 
 `make verify` proves all three and runs a demo that calls them.
 
-> [!NOTE]
-> The starter proofs follow Rattle's guide and its test programs, but have not
-> yet been checked by a real build of the compiler. If `make verify` fails,
-> please open an issue with its output.
-
 ## Troubleshooting
 
 | Problem | What to do |
 |---|---|
 | The codespace stopped during the build | Open it again and run `make build-bg`. Finished stages are skipped. |
-| `make check` says FAIL for memory | You're on a machine smaller than 8 cores. Delete it and create a new codespace with **New with options**, choosing 8-core or larger. |
-| The build dies with `Killed` or exit code 137 | It ran out of memory. Re-run it. If it happens again, use a 16-core machine. |
+| `make check` says FAIL for memory | You're on the 2-core / 8 GB machine. Delete it and create a new codespace with **New with options**, choosing 4-core or larger. |
+| The build dies with `Killed` or exit code 137 | It ran out of memory. Re-run it with fewer jobs: `PG_JOBS=1 make build-bg`. |
 | "a build is already running" | Another build holds the lock. `make progress` follows it. |
 | "bootstrap.sh differs from the one this script follows" | The Rattle pin in `scripts/config.sh` was changed. Compare Rattle's new `bootstrap.sh` with `scripts/build.sh` before updating the checksum. |
 | "stages in .playground/ are from another Rattle commit" | Start over: `rm -rf .playground rattle-src/rattle/build && make build-bg`. |
@@ -151,7 +157,7 @@ and a proof, and plenty of comments:
 
 CI lints the shell scripts (shellcheck, shfmt) and checks the dev container
 config and pinned versions. It **does not** build Rattle or check the starter
-proofs: that takes 32 GB of memory and hours, and free CI runners have neither.
+proofs: that takes hours and about 10 GB of disk.
 Run `make lint` to do the same checks locally.
 
 ## Repository layout

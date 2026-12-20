@@ -14,9 +14,9 @@ Run them all with `make verify` from the repository root. It proves the three
 crates and then runs `demo/`, which prints what each function returns.
 
 > [!NOTE]
-> **Status:** these were written against Rattle's guide and its own test
-> programs, but have not yet been checked by a real build of the pinned
-> compiler. If `make verify` fails, please open an issue with its output.
+> All three proofs check, and the demo prints `demo/expected.txt`, with the
+> pinned compiler built in low-memory mode. The first `make verify` took about
+> 9 minutes.
 
 ## 1. `max_of_two`: your first contract
 

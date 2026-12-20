@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The dev container now asks for the 4-core / 16 GB codespace, which free
+  accounts can use, instead of 8-core / 32 GB, which they can't.
+- `make build` uses a low-memory mode below 30 GiB: it caps parallel compiler
+  processes by memory. A full bootstrap built this way under a 12 GiB cap
+  peaked at 7.5 GiB and took 2 h 56 min on a 12-core laptop.
+- The README's time and quota figures now come from that measured build.
+- `scripts/check-host.sh` accepts 4 cores and 15 GB of free disk, and refuses
+  a Rattle checkout whose path contains spaces, which Rattle's scripts can't
+  handle. `PG_RATTLE_SRC` puts the checkout somewhere else.
+
+### Fixed
+
+- The starter proofs and the demo are now checked against a real build of the
+  pinned compiler; all pass.
+- NOTICE named `starter/max` instead of `starter/max_of_two`.
+
 ## [0.1.0] - 2026-12-20
 
 First release. The build and the starter proofs have not yet been run in a

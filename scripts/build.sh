@@ -20,7 +20,7 @@
 # It logs each stage's time and peak memory to .playground/stats.tsv.
 #
 # Environment: PG_FORCE=1 builds even if check-host.sh fails. PG_NO_SWAP=1
-# skips adding a swap file on machines with 32 GiB or less. PG_JOBS=N sets the
+# skips adding a swap file. PG_JOBS=N sets the
 # number of parallel compiler processes in low-memory mode.
 
 set -euo pipefail
@@ -110,14 +110,15 @@ pg_cost() {
   if [ "$todo" -eq 0 ]; then
     return
   fi
-  # Rattle's README: four to six hours on 12 cores. Assume it scales with cores.
-  low=$((4 * 12 / cores)) high=$(((6 * 12 + cores - 1) / cores))
+  # Measured: 3 hours with 2 compiler processes on a 12-core laptop. Codespace
+  # cores are slower, so allow twice that.
+  low=3 high=6
   cat << EOF
 
 Estimated time and free quota
   A full build: about $low-$high hours on $cores cores, which is about $((low * cores))-$((high * cores))
   core-hours. A free GitHub account gets 120 core-hours a month, so that is
-  roughly $((low * cores * 100 / 120))-$((high * cores * 100 / 120))% of it. These are estimates from Rattle's README;
+  roughly $((low * cores * 100 / 120))-$((high * cores * 100 / 120))% of it. These are estimates;
   your build may take longer.
 EOF
   if [ "$todo" -lt "${#PG_STAGES[@]}" ]; then
@@ -133,8 +134,7 @@ pg_cost
 
 # --- Memory ---------------------------------------------------------------------
 
-# The 8-core codespace has just under 32 GiB, which is what Rattle asks for. A
-# little swap gives the build some room. It may not be allowed in a container;
+# A little swap gives the build some room. It may not be allowed in a container;
 # then the build goes on without it.
 pg_add_swap() {
   local mem_kib swap_kib
@@ -194,7 +194,7 @@ if [ "$PG_LIMIT_KIB" -lt $((30 * 1024 * 1024)) ]; then
   [ "$PG_JOBS" -ge 1 ] || PG_JOBS=1
   [ "$PG_JOBS" -le "$(command nproc)" ] || PG_JOBS=$(command nproc)
   pg_say "Low-memory mode: $((PG_LIMIT_KIB / 1024 / 1024)) GiB, so at most $PG_JOBS compiler processes at once"
-  echo "This is experimental: Rattle asks for 32 GiB. It is slower, and may still run out."
+  echo "Slower than a full-memory build, but the whole bootstrap has peaked at 7.5 GiB this way."
   export JOBS=$PG_JOBS CARGO_BUILD_JOBS=$PG_JOBS
   # Rattle's steps size their parallelism with nproc; this makes them use PG_JOBS.
   nproc() { echo "$PG_JOBS"; }

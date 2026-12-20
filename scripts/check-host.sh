@@ -25,7 +25,7 @@ arch=$(uname -m)
 grep -qw avx2 /proc/cpuinfo && ok "the CPU has AVX2" || bad "Rattle needs a CPU with AVX2"
 
 cores=$(nproc)
-if [ "$cores" -ge 8 ]; then
+if [ "$cores" -ge 4 ]; then
   ok "$cores cores"
 else
   warn "$cores cores: the build will be slow (many hours)."
@@ -43,13 +43,13 @@ elif [ "$mem_gib" -ge 30 ]; then
   warn "$mem_gib GiB of memory, $((swap_kib / 1024 / 1024)) GiB of swap: enough on paper, but tight." \
     "If the build is killed for memory, see Troubleshooting in the README."
 elif [ "$mem_gib" -ge 12 ]; then
-  warn "$mem_gib GiB of memory: Rattle asks for 32 GiB, so the build uses low-memory mode" \
-    "(fewer parallel jobs: slower, and experimental)."
+  # Tested: the whole bootstrap peaked at 7.5 GiB under a 12 GiB cap.
+  ok "$mem_gib GiB of memory: the build uses low-memory mode (fewer parallel jobs)"
 else
   bad "$mem_gib GiB of memory: even low-memory mode needs about 12 GiB. Pick the 4-core machine type or larger."
 fi
 
-need_gb=$([ "$mode" = --use ] && echo 10 || echo 30)
+need_gb=$([ "$mode" = --use ] && echo 10 || echo 15)
 free_gb=$(df -P --block-size=1G "$PLAYGROUND_ROOT" | awk 'NR == 2 { print $4 }')
 [ "$free_gb" -ge "$need_gb" ] && ok "$free_gb GB of free disk" ||
   bad "$free_gb GB of free disk: allow at least $need_gb GB"

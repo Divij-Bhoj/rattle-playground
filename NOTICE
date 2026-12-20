@@ -13,7 +13,7 @@ which is also licensed under the Apache License, Version 2.0. Rattle's source
 is not stored in this repository; it is cloned into rattle-src/ at a pinned
 commit when the dev container is created.
 
-starter/max is adapted from Rattle's tests/programs/separate/a, and the other
+starter/max_of_two is adapted from Rattle's tests/programs/separate/a, and the other
 starter programs follow patterns from Rattle's guide and tests.
 
 Rattle's NOTICE file reads:
