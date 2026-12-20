@@ -1,0 +1,4 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The default tactic proves the goals, using the invariant in Invariants.antt.
+pub from Rattle.core.specs.Lemmas.Auto use with_elements as default_tactic

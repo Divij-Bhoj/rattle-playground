@@ -1,0 +1,20 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- A tactic can't guess a loop's invariant, so we write it here.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌-◌, ◌≤◌
+from Rattle.binary_search.crate.given use binary_search-given
+from native.List use length
+
+abbrev pub binary_search {𝓁} : binary_search-given {𝓁, _}
+binary_search = record {
+  -- The invariant: true every time the loop starts a turn. `now` holds the
+  -- variables at that point. It keeps the window values[low..high] inside the
+  -- slice, which is what makes `values[middle]` and the arithmetic safe.
+  loop-low = λ now. (now.low ≤ now.high) × (now.high ≤ length now.values.now);
+  -- The measure: a number that shrinks on every turn, so the loop ends.
+  -- Each turn either returns or makes the window smaller.
+  loop-low-measure = λ now. now.high - now.low;
+}

@@ -1,0 +1,15 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+from Prim.Native.Nat use ℕ
+from std.List use List
+from std.Option use Option, some
+from std.Path use ◌≡◌
+
+-- The element of a list at an index, from Rattle's core library (see safe_get).
+pub from Rattle.core.specs.Sequences.Slice use HasAt
+
+-- `Finds list target result`: for any i, if the result is `some i`, then the
+-- element at i is `target`. So a `Some` is never wrong. It says nothing about
+-- `none`; proving that `none` means "not there" is the exercise.
+abbrev pub Finds : List ℕ → ℕ → Option ℕ → Type 0
+Finds list target result = (i : ℕ) → result ≡ some i → HasAt list i target

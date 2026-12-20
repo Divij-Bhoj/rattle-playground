@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Program 3: binary search, with a loop invariant and a termination measure.
+//!
+//! What is proved:
+//!   - it never reads out of bounds, and no arithmetic overflows;
+//!   - it always finishes (`#[total]`);
+//!   - if it returns `Some(i)`, then `values[i]` really is `target`.
+//!
+//! What is NOT proved: that it finds `target` whenever it is there. That needs
+//! `values` to be sorted, and is a good next exercise (see starter/README.md).
+
+/// Searches `values`, which should be sorted from smallest to largest, for
+/// `target`, and returns its index if it finds it.
+#[total]
+pub fn binary_search(values: &[u32], target: u32) -> Option<usize>
+    ensures { specs.Finds values.now target result }
+{
+    // The part still to search is values[low..high].
+    let mut low = 0;
+    let mut high = values.len();
+    // The loop's invariant and measure are in proofs/Invariants.antt. The loop
+    // is called `loop-low`, after the first variable that its exit test uses.
+    while low < high {
+        // Not (low + high) / 2, which could overflow: the compiler would ask us
+        // to prove it doesn't, and we couldn't.
+        let middle = low + (high - low) / 2;
+        let value = values[middle];
+        if value == target {
+            return Some(middle);
+        } else if value < target {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    None
+}
