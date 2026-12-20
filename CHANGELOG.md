@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format follows
 - The starter proofs and the demo are now checked against a real build of the
   pinned compiler; all pass.
 - NOTICE named `starter/max` instead of `starter/max_of_two`.
+- `make verify` and `make demo` now find Rattle when `PG_RATTLE_SRC` moves
+  the checkout.
 
 ## [0.1.0] - 2026-12-20
 

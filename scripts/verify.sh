@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Proves the starter programs and runs the demo. Needs the compiler from
-# `make build`. Building a Rattle crate proves it, so a passing build means
-# every proof checked.
+# Proves the starter programs and runs the demo; --demo only runs the demo.
+# Needs the compiler from `make build`. Building a Rattle crate proves it, so
+# a passing build means every proof checked.
 
 set -euo pipefail
 # shellcheck source=scripts/config.sh
@@ -14,15 +14,26 @@ fi
 
 cd "$PLAYGROUND_ROOT/starter"
 
+# starter/MODULE.bazel points at ../rattle-src. When PG_RATTLE_SRC moved the
+# checkout, point Bazel at the real one.
+flags=()
+if [ "$RATTLE_SRC" != "$PLAYGROUND_ROOT/rattle-src" ]; then
+  flags+=("--override_module=rattle=$RATTLE_SRC/rattle")
+fi
+
+if [ "${1:-}" = --demo ]; then
+  exec bazel run "${flags[@]}" //demo
+fi
+
 echo "==> Proving the starter programs"
 echo "    (The first time also checks Rattle's logic and standard library, which"
 echo "    takes several minutes. Later runs only redo what changed.)"
-bazel build //...
+bazel build "${flags[@]}" //...
 
 echo
 echo "==> All proofs checked. Running the demo:"
 # Bazel's messages go to stderr, so only the demo's own output is captured.
-output=$(bazel run --ui_event_filters=-info --noshow_progress //demo)
+output=$(bazel run "${flags[@]}" --ui_event_filters=-info --noshow_progress //demo)
 echo "$output"
 
 if [ "$output" = "$(cat demo/expected.txt)" ]; then

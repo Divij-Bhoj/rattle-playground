@@ -27,7 +27,7 @@ verify: ## Prove the three starter programs and run the demo
 	@bash scripts/verify.sh
 
 demo: ## Run the demo without re-proving anything that hasn't changed
-	@cd starter && bazel run //demo
+	@bash scripts/verify.sh --demo
 
 lint: ## Lint the scripts and config (what CI runs)
 	@bash scripts/lint.sh
