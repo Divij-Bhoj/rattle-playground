@@ -13,9 +13,15 @@
   },
   "customizations": {
     "vscode": {
-      "extensions": [
-        "BazelBuild.vscode-bazel"
-      ]
+      "settings": {
+        "files.associations": {
+          "*.rt": "rust",
+          "BUILD.bazel": "python",
+          "MODULE.bazel": "python",
+          "*.bzl": "python"
+        },
+        "workbench.startupEditor": "none"
+      }
     },
     "codespaces": {
       "openFiles": [

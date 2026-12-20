@@ -55,13 +55,35 @@ else
   git -C "$RATTLE_SRC" -c advice.detachedHead=false checkout -q --force FETCH_HEAD
 fi
 
+say "AnTT syntax highlighting for VS Code"
+# A grammar-only extension: the manifest is ours, the grammar is Rattle's.
+ext=$HOME/.vscode-remote/extensions/rattle-playground.antt-grammar-0.1.0
+if [ -d "$HOME/.vscode-remote" ] || [ -n "${CODESPACES:-}" ]; then
+  mkdir -p "$ext"
+  cp "$PLAYGROUND_ROOT/.devcontainer/antt-grammar/package.json" "$RATTLE_SRC/antt/editors/antt.tmLanguage.json" "$ext/"
+  echo "installed (reload the window if .antt files aren't highlighted)"
+else
+  echo "skipped: not in a codespace"
+fi
+
+say "The prebuilt compiler"
+# A failed download is not fatal: make build can still build it.
+bash "$PLAYGROUND_ROOT/scripts/fetch.sh" || echo "The download failed. Run make fetch to retry, or make build."
+
 say "Rust toolchain for AnTT (the first run downloads a nightly)"
 # With no argument, `rustup toolchain install` installs what rust-toolchain.toml names.
 (cd "$RATTLE_SRC/antt" && rustup toolchain install && rustup target add x86_64-unknown-linux-musl)
 
 say "Setup done"
-cat << 'EOF'
+if [ -x "$RATTLE_SRC/rattle/build/rattle" ]; then
+  cat << 'EOF'
+Next:
+  make verify   # prove the three starter programs and run the demo
+EOF
+else
+  cat << 'EOF'
 Next:
   make check    # does this machine have enough cores, memory and disk?
   make build    # build the Rattle compiler (hours; can resume)
 EOF
+fi

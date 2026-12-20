@@ -1,0 +1,127 @@
+name: compiler
+
+# Builds the Rattle compiler that scripts/config.sh pins, from source, on free
+# GitHub runners, and publishes it with the library's proof results and signed
+# build provenance as the release compiler-<commit>. Run it by hand after
+# changing the pin, then copy the sums it prints into scripts/config.sh.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compiler
+
+env:
+  # Build from source here; never download the release this makes.
+  PG_NO_FETCH: 1
+
+jobs:
+  build:
+    name: Build the compiler from source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Set up
+        run: bash scripts/setup.sh
+      - name: Build (stages 0-5, then compare stages 4 and 5)
+        run: bash scripts/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rattle
+          path: rattle-src/rattle/build/rattle
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: |
+            .playground/build.log
+            .playground/stats.tsv
+
+  pack:
+    name: Check the library and pack its proof results
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Set up
+        run: bash scripts/setup.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: rattle
+          path: rattle-src/rattle/build
+      - name: Run Rattle's bootstrap/pack-checked.sh
+        working-directory: rattle-src/rattle
+        run: |
+          chmod +x build/rattle
+          export PATH=$HOME/.local/bin:$PATH
+          bash bootstrap/pack-checked.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked
+          path: rattle-src/rattle/build/checked.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Publish with build provenance
+    needs: [build, pack]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Add Rattle's license and notice
+        run: |
+          source scripts/config.sh
+          for f in LICENSE NOTICE; do
+            curl -sSfL -o "dist/RATTLE-$f" "https://raw.githubusercontent.com/anthropics/rattle/$RATTLE_COMMIT/$f"
+          done
+          (cd dist && sha256sum rattle checked.tar.gz | tee SHA256SUMS)
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/rattle
+            dist/checked.tar.gz
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source scripts/config.sh
+          rm -f dist/build.log dist/stats.tsv
+          notes=$(mktemp)
+          {
+            echo "The Rattle compiler at anthropics/rattle@$RATTLE_COMMIT, built from source by"
+            echo "[this workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID),"
+            echo "with the library's proof results from Rattle's bootstrap/pack-checked.sh."
+            echo "Unofficial: not made or endorsed by Anthropic. Rattle is Apache-2.0; see RATTLE-NOTICE."
+            echo
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+            echo
+            echo "Check the provenance: \`gh attestation verify rattle -R $GITHUB_REPOSITORY\`"
+          } > "$notes"
+          if gh release view "$PG_RELEASE_TAG" > /dev/null 2>&1; then
+            gh release upload "$PG_RELEASE_TAG" dist/* --clobber
+          else
+            gh release create "$PG_RELEASE_TAG" dist/* --title "Rattle compiler ${RATTLE_COMMIT:0:7}" \
+              --notes-file "$notes" --target "$GITHUB_SHA"
+          fi
+          echo "Put these in scripts/config.sh:"
+          echo "RATTLE_BIN_SHA256=$(sha256sum dist/rattle | cut -d' ' -f1)"
+          echo "RATTLE_CHECKED_SHA256=$(sha256sum dist/checked.tar.gz | cut -d' ' -f1)"

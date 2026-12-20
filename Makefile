@@ -3,7 +3,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help setup check build build-bg progress verify demo lint
+.PHONY: help setup fetch check build build-bg progress verify demo lint
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "  make %-10s %s\n", $$1, $$2 }'
@@ -11,10 +11,13 @@ help: ## List the commands
 setup: ## Install the tools and clone Rattle (the dev container does this for you)
 	@bash scripts/setup.sh
 
+fetch: ## Download the prebuilt compiler (setup does this for you)
+	@bash scripts/fetch.sh
+
 check: ## Check that this machine can build Rattle
 	@bash scripts/check-host.sh
 
-build: ## Build the Rattle compiler; re-run it to resume
+build: ## Build the compiler from source (hours); re-run it to resume
 	@bash scripts/build.sh
 
 build-bg: ## Build in the background, so closing the browser tab doesn't stop it
