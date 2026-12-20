@@ -1,0 +1,9 @@
+# Rattle's source, cloned at a pinned commit by scripts/setup.sh
+/rattle-src/
+
+# Build progress markers and logs from scripts/build.sh
+/.playground/
+
+# Bazel output in the starter module
+/starter/bazel-*
+/starter/MODULE.bazel.lock
