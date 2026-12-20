@@ -52,7 +52,8 @@ What is proved: no out-of-bounds read, no overflow, it terminates, and a
 `Some(i)` is always right. What is not: that it finds the target whenever
 it's there.
 
-Exercise: add `requires { specs.IsSorted values.now }` and strengthen the
+Exercise: define `IsSorted` in `specs/Lib.antt`, add
+`requires { specs.IsSorted values.now }`, and strengthen the
 `ensures` so that `None` means "not in the list". You will need a stronger
 invariant: everything before `low` is smaller than `target`, and everything
 from `high` on is larger.
