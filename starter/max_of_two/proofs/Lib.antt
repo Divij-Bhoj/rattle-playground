@@ -1,0 +1,20 @@
+-- Copyright 2026 Anthropic PBC
+-- Modified 2026 by rattle-playground contributors: renamed the crate, added comments.
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Every proof file starts with these two lines.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+-- The compiler turns each function into a list of goals, in a record type named
+-- `<function>-needs`. A proof is a value of that type: like filling in a struct.
+use Rattle.max_of_two.crate.needs as needs
+from std.Logic use inl, inr
+
+-- `max` has one goal, `returns`: that its result meets the `ensures`.
+--   `λ known. ...`        a closure; `known` holds the facts we may use.
+--   `known.if-x-y.branch` says which way the `if x < y` went.
+--   `elim ... [ ... ]`    like `match`: one arm per branch.
+--   `grind_qf`            a tactic that searches for the proof with arithmetic.
+pub max {𝓁} : needs.max-needs {𝓁}
+max = record { returns = λ known. elim known.if-x-y.branch [ inl way ↦ grind_qf | inr way ↦ grind_qf ] }

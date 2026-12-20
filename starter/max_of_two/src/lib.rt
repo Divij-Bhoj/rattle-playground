@@ -1,0 +1,27 @@
+// Copyright 2026 Anthropic PBC
+// Modified 2026 by rattle-playground contributors: renamed the crate, added comments.
+// SPDX-License-Identifier: Apache-2.0
+
+//! Program 1: the larger of two numbers.
+//!
+//! Adapted from Rattle's tests/programs/separate/a. It is the smallest useful
+//! example of a contract and its proof, in three files:
+//!
+//!   src/lib.rt        the code, and its contract (`ensures`)
+//!   specs/Lib.antt    `larger`, the math that the contract talks about
+//!   proofs/Lib.antt   the proof that the code meets the contract
+
+/// Returns the larger of `x` and `y`.
+///
+/// `#[total]` promises that this never panics and always returns.
+///
+/// The `ensures` clause is the contract. It is written in AnTT, Rattle's proof
+/// language, and never runs. It reads: "the result equals `specs.larger x y`".
+/// AnTT applies functions without parentheses, so `specs.larger x y` is like
+/// `specs::larger(x, y)`. In a contract, a `u8` is just a natural number.
+#[total]
+pub fn max(x: u8, y: u8) -> u8
+    ensures { result ≡ specs.larger x y }
+{
+    if x < y { y } else { x }
+}

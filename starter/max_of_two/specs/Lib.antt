@@ -1,0 +1,16 @@
+-- Copyright 2026 Anthropic PBC
+-- Modified 2026 by rattle-playground contributors: added comments.
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The vocabulary that this crate's contracts use. Contracts can't call Rattle
+-- functions, so the math they need is defined here, in AnTT.
+
+from Prim.Native.Nat use ℕ
+from native.Bool use ltb
+from std.Bool use cond
+
+-- `larger` takes two natural numbers (ℕ) and returns one.
+-- It means: if x < y then y else x. `ltb` is "less than" on numbers, as a Bool.
+-- `abbrev` lets proofs see through the name to this definition.
+abbrev pub larger : ℕ → ℕ → ℕ
+larger x y = cond (ltb x y) y x

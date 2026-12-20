@@ -1,0 +1,11 @@
+"""The starter programs, as a Bazel module that uses Rattle's rules.
+
+This follows Rattle's tests/outside example. Rattle itself is in ../rattle-src,
+which scripts/setup.sh clones.
+"""
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "../rattle-src/rattle",  # .bazelrc has this path too.
+)

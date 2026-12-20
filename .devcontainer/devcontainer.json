@@ -20,7 +20,7 @@
     "codespaces": {
       "openFiles": [
         "README.md",
-        "starter/max/src/lib.rt"
+        "starter/max_of_two/src/lib.rt"
       ]
     }
   }
