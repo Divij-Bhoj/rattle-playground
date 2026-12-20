@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Program 2: looking up an element of a slice, with no out-of-bounds reads.
+//!
+//! Rattle doesn't check `values[index]` at run time. Instead, every index is a
+//! goal: the compiler has to prove `index < length values` before the program
+//! builds. This file shows the two usual ways to meet that goal.
+
+/// Way 1: the caller proves it. `requires` is a precondition: every verified
+/// caller has to prove that `index` is in bounds, and nothing checks it at run
+/// time. So this compiles to a plain load, with no bounds check.
+///
+/// The `ensures` says which element comes back: `specs.HasAt list i x` means
+/// "the element of `list` at `i` is `x`". A slice looks like a list to a contract.
+#[total]
+pub fn get_in_bounds(values: &[u32], index: usize) -> u32
+    requires { index < length values.now }
+    ensures { specs.HasAt values.now index result }
+{
+    values[index]
+}
+
+/// Way 2: check it yourself. Anyone can call this, with any index.
+///
+/// Inside the `if`, the compiler knows `index < values.len()`, and `len`'s own
+/// contract says that is the slice's length. That proves the `requires` of
+/// `get_in_bounds`, so the call is allowed. Delete the `if` and the build fails.
+///
+/// `specs.Gets` says: `Some(x)` holds the element at `index`, and `None` comes
+/// back only when `index` is past the end.
+#[total]
+pub fn safe_get(values: &[u32], index: usize) -> Option<u32>
+    ensures { specs.Gets values.now index result }
+{
+    if index < values.len() {
+        Some(get_in_bounds(values, index))
+    } else {
+        None
+    }
+}

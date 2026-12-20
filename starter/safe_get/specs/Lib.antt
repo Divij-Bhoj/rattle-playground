@@ -1,0 +1,22 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The words that safe_get's contracts use.
+
+from Prim.Native.Nat use ℕ, ◌≤◌
+from native.List use length
+from std.List use List
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- Rattle's core library defines what "the element at i" means for a list:
+-- `HasAt list i x` is `get_elem? list i ≡ some x`. Reusing it means the facts
+-- that indexing a slice gives us match our contracts exactly.
+pub from Rattle.core.specs.Sequences.Slice use HasAt
+
+-- `Gets list index result` is two facts, joined by × ("and"):
+--   1. for any x, if the result is `some x`, then x is the element at `index`;
+--   2. if the result is `none`, then `index` is at or past the end.
+abbrev pub Gets : List ℕ → ℕ → Option ℕ → Type 0
+Gets list index result =
+    ((x : ℕ) → result ≡ some x → HasAt list index x)
+    × (result ≡ none → length list ≤ index)

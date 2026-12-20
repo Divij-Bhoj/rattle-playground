@@ -1,0 +1,7 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- No handwritten proofs here: a default tactic tries every goal of the crate.
+-- `with_elements` is Rattle's set of lemmas for code that reads list elements.
+-- If the build reports an open goal, it prints the goal and what is known,
+-- and you can answer it by hand in this folder (see Rattle's docs/GUIDE.md).
+pub from Rattle.core.specs.Lemmas.Auto use with_elements as default_tactic
