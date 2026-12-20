@@ -1,0 +1,27 @@
+{
+  "name": "rattle-playground",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "hostRequirements": {
+    "cpus": 8,
+    "memory": "32gb",
+    "storage": "64gb"
+  },
+  "onCreateCommand": "bash scripts/setup.sh",
+  "postStartCommand": "bash scripts/check-host.sh || true",
+  "remoteEnv": {
+    "PATH": "/home/vscode/.local/bin:/home/vscode/.cargo/bin:${containerEnv:PATH}"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "BazelBuild.vscode-bazel"
+      ]
+    },
+    "codespaces": {
+      "openFiles": [
+        "README.md",
+        "starter/max/src/lib.rt"
+      ]
+    }
+  }
+}
