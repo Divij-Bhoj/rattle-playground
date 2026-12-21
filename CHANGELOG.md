@@ -31,7 +31,9 @@ The playground now works on a free GitHub account, in minutes instead of hours.
 
 ### Changed
 
-
+- `scripts/check-host.sh` checks only what using the compiler needs once one
+  is installed, so a new codespace no longer starts with a FAIL about disk
+  space that only a build needs. Low disk is now a warning.
 - The dev container now asks for the 4-core / 16 GB codespace, which free
   accounts can use, instead of 8-core / 32 GB, which they can't.
 - `make build` uses a low-memory mode below 30 GiB: it caps parallel compiler
