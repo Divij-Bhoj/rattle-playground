@@ -1,0 +1,80 @@
+name: compiler-step
+
+# One link of the compiler workflow's chain: restores the build's progress,
+# builds for up to 5.5 hours, and saves the progress for the next link. When
+# the build is done, it uploads the compiler as the artifact `rattle`.
+
+on:
+  workflow_call:
+    inputs:
+      link:
+        description: Which link of the chain this is, from 1.
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+env:
+  PG_NO_FETCH: 1
+
+jobs:
+  build:
+    name: Build the compiler from source (resumes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Set up (before the restore, which writes into rattle-src)
+        run: bash scripts/setup.sh
+      - name: Restore the progress so far
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            rattle-src/rattle/build
+            .playground
+          # No entry has this key, so the newest under the prefix is restored.
+          key: compiler-${{ github.run_id }}-${{ github.run_attempt }}-none
+          restore-keys: compiler-${{ github.run_id }}-${{ github.run_attempt }}-
+      - name: Build until done, or until this job's time is nearly up
+        id: build
+        run: |
+          if bash scripts/build.sh --status | grep -q 'stage final *done'; then
+            echo "Already built."
+          else
+            set +e
+            timeout 330m bash scripts/build.sh
+            code=$?
+            set -e
+            # 124: out of time; the next link resumes.
+            [ "$code" = 0 ] || [ "$code" = 124 ] || exit "$code"
+          fi
+          if bash scripts/build.sh --status | grep -q 'stage final *done'; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save the progress
+        if: steps.build.outputs.done != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            rattle-src/rattle/build
+            .playground
+          key: compiler-${{ github.run_id }}-${{ github.run_attempt }}-link${{ inputs.link }}
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.done == 'true'
+        with:
+          name: rattle
+          path: rattle-src/rattle/build/rattle
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log-${{ inputs.link }}
+          path: |
+            .playground/build.log
+            .playground/stats.tsv
+          if-no-files-found: ignore
