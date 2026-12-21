@@ -110,9 +110,9 @@ pg_cost() {
   if [ "$todo" -eq 0 ]; then
     return
   fi
-  # Measured: 3 hours with 2 compiler processes on a 12-core laptop. Codespace
-  # cores are slower, so allow twice that.
-  low=3 high=6
+  # Measured: 7.5 hours on the free 4-core codespace, and 3 on a 12-core
+  # desktop. Assume it scales with cores, from about 30 core-hours.
+  low=$(((24 + cores - 1) / cores)) high=$(((36 + cores - 1) / cores))
   cat << EOF
 
 Estimated time and free quota

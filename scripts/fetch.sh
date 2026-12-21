@@ -46,14 +46,14 @@ download() {
 if echo "$RATTLE_BIN_SHA256  $build/rattle" | sha256sum --check --status 2> /dev/null; then
   echo "The compiler is already in place."
 else
-  echo "Downloading the Rattle compiler (about 100 MB)..."
+  echo "Downloading the Rattle compiler (110 MB)."
   download rattle "$RATTLE_BIN_SHA256" "$build/rattle" 755
 fi
 
 if [ -f "$build/checked/.sha256" ] && [ "$(cat "$build/checked/.sha256")" = "$RATTLE_CHECKED_SHA256" ]; then
   echo "The library's proof results are already in place."
 else
-  echo "Downloading the library's proof results..."
+  echo "Downloading the proof results for Rattle's library (570 MB)."
   download checked.tar.gz "$RATTLE_CHECKED_SHA256" "$build/checked.tar.gz"
   rm -rf "$build/checked"
   tar -xzf "$build/checked.tar.gz" -C "$build"

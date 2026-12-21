@@ -22,8 +22,8 @@ BAZELISK_SHA256=37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1
 # checksums mean there is no release yet, and `make build` is the only way.
 PG_RELEASE_REPO=Divij-Bhoj/rattle-playground
 PG_RELEASE_TAG=compiler-${RATTLE_COMMIT:0:7}
-RATTLE_BIN_SHA256=
-RATTLE_CHECKED_SHA256=
+RATTLE_BIN_SHA256=f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
+RATTLE_CHECKED_SHA256=5e7eba556b6e8ea40790132df99c77328b25a58ea0beb02f2bbf1f9613d0f785
 
 # Where things live, relative to the repository root.
 PLAYGROUND_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
