@@ -1,0 +1,40 @@
+name: Something didn't work
+description: A failed setup, build, make verify, or a starter proof that doesn't check.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! This is an unofficial playground. Problems with Rattle itself belong
+        upstream at [anthropics/rattle](https://github.com/anthropics/rattle).
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it go wrong?
+      options:
+        - Opening the codespace (setup)
+        - make fetch
+        - make build
+        - make verify or make demo
+        - A starter exercise
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The command you ran and the last 30 or so lines of its output.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of make check
+      render: text
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of bash scripts/build.sh --status (if you built from source)
+      render: text

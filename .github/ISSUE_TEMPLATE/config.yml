@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A bug or question about Rattle itself
+    url: https://github.com/anthropics/rattle/issues
+    about: The language, AnTT, the compiler and its proofs live upstream.
