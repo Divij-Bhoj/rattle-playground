@@ -38,7 +38,7 @@ especially when AI models write and prove most of the code.
 
 1. Click **Open in GitHub Codespaces** above, then **Create codespace**. It
    picks the 4-core machine, which free accounts can use. Setup takes
-   about 5 minutes: it installs the tools, clones Rattle at a pinned commit, and
+   about 4 minutes: it installs the tools, clones Rattle at a pinned commit, and
    downloads the prebuilt compiler.
 2. In the terminal:
 
@@ -46,7 +46,8 @@ especially when AI models write and prove most of the code.
    make verify
    ```
 
-   This proves the three starter programs and runs a demo that calls them:
+   This proves the three starter programs and runs a demo that calls them.
+   It took 3 minutes in a fresh free codespace:
 
    ```text
    ==> All proofs checked. Running the demo:
@@ -108,8 +109,8 @@ You don't have to. Three ways to check it:
   whether you got the same bytes.
 
 `make verify` also takes the proof results for Rattle's logic and standard
-library from the release, instead of re-checking them, which saves about
-20 minutes. Your own programs are always proved.
+library from the release, instead of re-checking them: 3 minutes instead
+of about 25 on the free machine. Your own programs are always proved.
 `PG_RECHECK=1 make verify` checks everything.
 
 ## Building the compiler from source
@@ -211,7 +212,7 @@ CI does not prove the starter programs on every push; `make verify` does.
 
 | Path | Contents |
 |---|---|
-| `.devcontainer/` | The Codespaces config, and AnTT syntax highlighting |
+| `.devcontainer/` | The Codespaces config |
 | `scripts/config.sh` | Pins: the Rattle commit, Bazelisk, the release, and their checksums |
 | `scripts/setup.sh` | Installs the tools, clones Rattle, downloads the compiler |
 | `scripts/fetch.sh` | Downloads and checks the prebuilt compiler |

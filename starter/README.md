@@ -15,8 +15,8 @@ crates and then runs `demo/`, which prints what each function returns.
 
 > [!NOTE]
 > All three proofs check, and the demo prints `demo/expected.txt`, with the
-> pinned compiler built in low-memory mode. The first `make verify` took about
-> 9 minutes.
+> pinned compiler, on a desktop and in a free codespace. The first
+> `make verify` in a fresh codespace takes about 3 minutes.
 
 ## 1. `max_of_two`: your first contract
 

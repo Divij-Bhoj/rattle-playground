@@ -55,17 +55,6 @@ else
   git -C "$RATTLE_SRC" -c advice.detachedHead=false checkout -q --force FETCH_HEAD
 fi
 
-say "AnTT syntax highlighting for VS Code"
-# A grammar-only extension: the manifest is ours, the grammar is Rattle's.
-ext=$HOME/.vscode-remote/extensions/rattle-playground.antt-grammar-0.1.0
-if [ -d "$HOME/.vscode-remote" ] || [ -n "${CODESPACES:-}" ]; then
-  mkdir -p "$ext"
-  cp "$PLAYGROUND_ROOT/.devcontainer/antt-grammar/package.json" "$RATTLE_SRC/antt/editors/antt.tmLanguage.json" "$ext/"
-  echo "installed (reload the window if .antt files aren't highlighted)"
-else
-  echo "skipped: not in a codespace"
-fi
-
 say "The prebuilt compiler"
 # A failed download is not fatal: make build can still build it.
 bash "$PLAYGROUND_ROOT/scripts/fetch.sh" || echo "The download failed. Run make fetch to retry, or make build."

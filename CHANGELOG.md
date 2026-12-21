@@ -25,8 +25,7 @@ The playground now works on a free GitHub account, in minutes instead of hours.
 - The `compiler` workflow, which builds the compiler from source on free
   runners as a chain of jobs, checks it reproduces the release, and adds
   signed build provenance.
-- Syntax highlighting for `.antt` files, from Rattle's grammar, and for `.rt`
-  files, as Rust.
+- `.rt` files open as Rust, for basic highlighting.
 - An issue form, repository topics, and a README built around trying a proof,
   breaking it, and reading Rattle's counterexample.
 
