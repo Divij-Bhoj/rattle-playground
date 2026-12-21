@@ -83,7 +83,7 @@ pg_say "rattle-playground build, Rattle ${RATTLE_COMMIT:0:12}"
 
 # --- Checks -------------------------------------------------------------------
 
-if ! bash "$PLAYGROUND_ROOT/scripts/check-host.sh"; then
+if ! bash "$PLAYGROUND_ROOT/scripts/check-host.sh" --build; then
   [ "${PG_FORCE:-}" = 1 ] || pg_die "this machine can't build Rattle (see above). PG_FORCE=1 tries anyway."
   echo "PG_FORCE=1: building anyway."
 fi

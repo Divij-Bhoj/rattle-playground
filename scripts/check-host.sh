@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # Checks that this machine can build Rattle. Exits 1 if it can't.
 #
-#   check-host.sh          checks for a full build of the compiler
+#   check-host.sh          checks for a full build of the compiler, or, once
+#                          a compiler is installed, only what using it needs
+#   check-host.sh --build  checks for a full build
 #   check-host.sh --use    checks only what using a built compiler needs
 
 set -uo pipefail
 # shellcheck source=scripts/config.sh
 source "$(dirname "$0")/config.sh"
 
-mode=${1:-build}
+mode=${1:-}
+if [ -z "$mode" ]; then
+  [ -x "$RATTLE_SRC/rattle/build/rattle" ] && mode=--use || mode=--build
+fi
 failed=0
 ok() { printf '  ok    %s\n' "$*"; }
 warn() { printf '  warn  %s\n' "$*"; }
@@ -51,8 +56,9 @@ fi
 
 need_gb=$([ "$mode" = --use ] && echo 10 || echo 15)
 free_gb=$(df -P --block-size=1G "$PLAYGROUND_ROOT" | awk 'NR == 2 { print $4 }')
+# Only a warning: free space moves around while a codespace starts up.
 [ "$free_gb" -ge "$need_gb" ] && ok "$free_gb GB of free disk" ||
-  bad "$free_gb GB of free disk: allow at least $need_gb GB"
+  warn "$free_gb GB of free disk: allow at least $need_gb GB"
 
 bash_major=${BASH_VERSINFO[0]} bash_minor=${BASH_VERSINFO[1]}
 if [ "$bash_major" -gt 4 ] || { [ "$bash_major" -eq 4 ] && [ "$bash_minor" -ge 4 ]; }; then
