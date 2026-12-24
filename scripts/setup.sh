@@ -58,10 +58,6 @@ fi
 # Stops the setup if the source isn't exactly that commit.
 bash "$PLAYGROUND_ROOT/scripts/check-source.sh"
 
-say "The prebuilt compiler"
-# A failed download is not fatal: make build can still build it.
-bash "$PLAYGROUND_ROOT/scripts/fetch.sh" || echo "The download failed. Run make fetch to retry, or make build."
-
 say "Rust toolchain for AnTT (the first run downloads a nightly)"
 # With no argument, `rustup toolchain install` installs what rust-toolchain.toml names.
 (cd "$RATTLE_SRC/antt" && rustup toolchain install && rustup target add x86_64-unknown-linux-musl)
@@ -75,7 +71,9 @@ EOF
 else
   cat << 'EOF'
 Next:
-  make check    # does this machine have enough cores, memory and disk?
-  make build    # build the Rattle compiler (hours; can resume)
+  make check      # does this machine have enough cores, memory and disk?
+  make build-bg   # build the Rattle compiler from source (hours; can resume)
+  make progress   # follow the build
+  make verify     # then: prove the three starter programs and run the demo
 EOF
 fi
