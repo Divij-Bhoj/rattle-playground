@@ -36,29 +36,28 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Set up in the dev container's image
+      - name: Set up in the dev container's image, and check the result
         run: |
           image=$(jq -r .image .devcontainer/devcontainer.json)
-          command=$(jq -r .onCreateCommand .devcontainer/devcontainer.json)
-          sudo chown -R 1000:1000 .
-          sudo docker run --rm -u vscode -v "$PWD:/workspaces/rattle-playground" \
-            -w /workspaces/rattle-playground "$image" bash -c "$command"
-      - name: The source is verified, and no compiler was downloaded
-        run: |
-          if sudo test -e rattle-src/rattle/build; then
-            echo "error: setup put something in rattle/build" >&2
+          sudo cp -r . /srv/playground
+          sudo chown -R 1000:1000 /srv/playground
+          sudo docker run --rm -i -u vscode -v /srv/playground:/workspaces/rattle-playground \
+            -w /workspaces/rattle-playground -e PG_FORCE=1 -e PG_NO_SWAP=1 "$image" bash -euo pipefail -s << 'EOF'
+          bash -c "$(jq -r .onCreateCommand .devcontainer/devcontainer.json)" < /dev/null
+          echo "--- The source is verified, and no compiler was downloaded"
+          bash scripts/check-source.sh
+          if [ -e rattle-src/rattle/build ]; then
+            echo "error: setup put something in rattle-src/rattle/build" >&2
             exit 1
           fi
-          sudo -u "#1000" bash scripts/check-source.sh
-      - name: Changed source is refused
-        run: |
-          echo "// changed" | sudo tee -a rattle-src/rattle/compiler/limits/src/lib.rt > /dev/null
-          sudo install -d -o 1000 -g 1000 /tmp/home
+          echo "--- Changed source is refused"
+          echo "// changed" >> rattle-src/rattle/compiler/limits/src/lib.rt
           for script in check-source setup build; do
-            if sudo -u "#1000" env HOME=/tmp/home PG_FORCE=1 PG_NO_SWAP=1 bash "scripts/$script.sh" > /tmp/out.txt 2>&1 < /dev/null; then
+            if bash "scripts/$script.sh" > /tmp/out.txt 2>&1 < /dev/null; then
               echo "error: $script.sh went on with changed source" >&2
               exit 1
             fi
             grep -q "not the official Rattle source" /tmp/out.txt
             echo "$script.sh refused it."
           done
+          EOF
