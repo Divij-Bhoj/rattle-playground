@@ -1,80 +1,95 @@
 name: compiler-step
 
-# One link of the compiler workflow's chain: restores the build's progress,
-# builds for up to 5.5 hours, and saves the progress for the next link. When
-# the build is done, it uploads the compiler as the artifact `rattle`.
+# One link of a chain in compiler.yml: runs scripts/verify-binary.sh, which
+# builds the compiler from a fresh clone, for up to 5.5 hours. Link 1 starts from
+# nothing. A later link restores the progress that the one before it saved, and
+# is skipped if that one finished.
 
 on:
   workflow_call:
     inputs:
+      build:
+        description: Which of the two independent builds this is, a or b.
+        required: true
+        type: string
       link:
         description: Which link of the chain this is, from 1.
         required: true
         type: number
+    outputs:
+      done:
+        description: true once the compiler is built.
+        value: ${{ jobs.build.outputs.done }}
 
 permissions:
   contents: read
 
 env:
-  PG_NO_FETCH: 1
+  # The two builds use different folders, to show that the path doesn't matter.
+  PG_VERIFY_DIR: .playground/build-${{ inputs.build }}
 
 jobs:
   build:
-    name: Build the compiler from source (resumes)
+    name: Build ${{ inputs.build }} from source, part ${{ inputs.link }}
     runs-on: ubuntu-24.04
     timeout-minutes: 355
+    outputs:
+      done: ${{ steps.build.outputs.done }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-      - name: Set up (before the restore, which writes into rattle-src)
-        run: bash scripts/setup.sh
-      - name: Restore the progress so far
-        id: restore
-        uses: actions/cache/restore@v4
+      - name: Restore this build's progress
+        if: inputs.link > 1
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: |
-            rattle-src/rattle/build
-            .playground
-          # No entry has this key, so the newest under the prefix is restored.
-          key: compiler-${{ github.run_id }}-${{ github.run_attempt }}-none
-          restore-keys: compiler-${{ github.run_id }}-${{ github.run_attempt }}-
+          path: ${{ env.PG_VERIFY_DIR }}
+          key: compiler-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.build }}-${{ inputs.link }}
+          fail-on-cache-miss: true
       - name: Build until done, or until this job's time is nearly up
         id: build
         run: |
-          if bash scripts/build.sh --status | grep -q 'stage final *done'; then
-            echo "Already built."
-          else
-            set +e
-            timeout 330m bash scripts/build.sh
-            code=$?
-            set -e
-            # 124: out of time; the next link resumes.
-            [ "$code" = 0 ] || [ "$code" = 124 ] || exit "$code"
-          fi
-          if bash scripts/build.sh --status | grep -q 'stage final *done'; then
-            echo "done=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Save the progress
+          set +e
+          timeout 330m bash scripts/verify-binary.sh --build-only
+          code=$?
+          set -e
+          case $code in
+            0) echo "done=true" >> "$GITHUB_OUTPUT" ;;
+            124) echo "Out of time. The next part resumes." ;;
+            *) exit "$code" ;;
+          esac
+      - name: Work out the next part
+        id: next
+        run: echo "link=$((${{ inputs.link }} + 1))" >> "$GITHUB_OUTPUT"
+      - name: Save the progress for the next part
         if: steps.build.outputs.done != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: |
-            rattle-src/rattle/build
-            .playground
-          key: compiler-${{ github.run_id }}-${{ github.run_attempt }}-link${{ inputs.link }}
-      - uses: actions/upload-artifact@v4
+          path: ${{ env.PG_VERIFY_DIR }}
+          key: compiler-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.build }}-${{ steps.next.outputs.link }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.build.outputs.done == 'true'
         with:
-          name: rattle
-          path: rattle-src/rattle/build/rattle
+          name: rattle-${{ inputs.build }}
+          path: ${{ env.PG_VERIFY_DIR }}/rattle-src/rattle/build/rattle
           if-no-files-found: error
-          overwrite: true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: build-log-${{ inputs.link }}
+          name: log-${{ inputs.build }}-${{ inputs.link }}
           path: |
-            .playground/build.log
-            .playground/stats.tsv
+            ${{ env.PG_VERIFY_DIR }}/toolchain.txt
+            ${{ env.PG_VERIFY_DIR }}/built.sha256
+            ${{ env.PG_VERIFY_DIR }}/state/build.log
+            ${{ env.PG_VERIFY_DIR }}/state/stats.tsv
           if-no-files-found: ignore
+      # Finished stages are skipped, so this only downloads and compares.
+      - name: Compare with the published binary
+        if: steps.build.outputs.done == 'true'
+        run: |
+          source scripts/config.sh
+          if [ -z "$RATTLE_BIN_SHA256" ]; then
+            echo "Nothing is published for this commit yet."
+          else
+            bash scripts/verify-binary.sh
+          fi
