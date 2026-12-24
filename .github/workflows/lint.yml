@@ -1,8 +1,8 @@
 name: lint
 
-# Lints the scripts and the dev container config. The full Rattle build needs
-# 32 GB of memory and hours of time, which free CI runners don't have, so CI
-# does not build Rattle or check the starter proofs.
+# Lints the scripts and the dev container config, and checks that the pinned
+# Rattle commit is on the official repository's main branch. It does not build
+# Rattle, which takes hours: see compiler.yml.
 
 on:
   push:
@@ -20,3 +20,13 @@ jobs:
         run: pipx install shellcheck-py && pipx install shfmt-py
       - name: Lint
         run: bash scripts/lint.sh
+      # GitHub also serves commits that only exist in a fork under the official
+      # URL, so the hash alone doesn't show that Anthropic published it.
+      - name: The pinned commit is on anthropics/rattle's main branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source scripts/config.sh
+          status=$(gh api "repos/anthropics/rattle/compare/main...$RATTLE_COMMIT" --jq .status)
+          echo "$RATTLE_COMMIT compared with main: $status"
+          [ "$status" = identical ] || [ "$status" = behind ]
