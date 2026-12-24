@@ -39,8 +39,8 @@ else
   echo "already installed"
 fi
 
-say "Rattle at ${RATTLE_COMMIT:0:12}"
-if [ "$(git -C "$RATTLE_SRC" rev-parse HEAD 2> /dev/null)" = "$RATTLE_COMMIT" ]; then
+say "Rattle's official source, at commit $RATTLE_COMMIT"
+if [ -e "$RATTLE_SRC/.git" ] && [ "$(git -C "$RATTLE_SRC" rev-parse HEAD 2> /dev/null)" = "$RATTLE_COMMIT" ]; then
   echo "already cloned"
 else
   if [ -e "$RATTLE_SRC" ] && [ ! -d "$RATTLE_SRC/.git" ]; then
@@ -51,9 +51,12 @@ else
   git -C "$RATTLE_SRC" remote get-url origin > /dev/null 2>&1 ||
     git -C "$RATTLE_SRC" remote add origin "$RATTLE_REPO"
   # A shallow fetch of one commit keeps the download small.
-  git -C "$RATTLE_SRC" fetch -q --depth 1 origin "$RATTLE_COMMIT"
+  # It names the official URL, whatever an existing checkout's remote says.
+  git -C "$RATTLE_SRC" fetch -q --depth 1 "$RATTLE_REPO" "$RATTLE_COMMIT"
   git -C "$RATTLE_SRC" -c advice.detachedHead=false checkout -q --force FETCH_HEAD
 fi
+# Stops the setup if the source isn't exactly that commit.
+bash "$PLAYGROUND_ROOT/scripts/check-source.sh"
 
 say "The prebuilt compiler"
 # A failed download is not fatal: make build can still build it.

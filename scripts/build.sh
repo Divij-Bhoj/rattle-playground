@@ -88,8 +88,7 @@ if ! bash "$PLAYGROUND_ROOT/scripts/check-host.sh" --build; then
   echo "PG_FORCE=1: building anyway."
 fi
 
-[ "$(git -C "$RATTLE_SRC" rev-parse HEAD)" = "$RATTLE_COMMIT" ] ||
-  pg_die "rattle-src/ is not at the pinned commit. Run make setup."
+bash "$PLAYGROUND_ROOT/scripts/check-source.sh" || pg_die "not building from unverified source (see above)."
 
 if [ -f "$STATE_DIR/commit" ] && [ "$(cat "$STATE_DIR/commit")" != "$RATTLE_COMMIT" ]; then
   pg_die "the stages in .playground/ are from another Rattle commit. Start over with:

@@ -83,8 +83,11 @@ if [[ $RATTLE_SRC =~ [[:space:]] ]]; then
     "Move this folder, or set PG_RATTLE_SRC to a path without spaces and run make setup."
 fi
 
-[ -f "$RATTLE_SRC/rattle/bootstrap.sh" ] && ok "Rattle is cloned in $RATTLE_SRC" ||
-  bad "Rattle is not cloned: run make setup"
+if source_error=$(bash "$PLAYGROUND_ROOT/scripts/check-source.sh" 2>&1 > /dev/null); then
+  ok "Rattle's source is the official commit $RATTLE_COMMIT"
+else
+  bad "Rattle's source failed its check:$source_error"
+fi
 
 if [ "$failed" -ne 0 ]; then
   echo "This machine is missing something above."
