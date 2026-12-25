@@ -44,7 +44,9 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.PG_VERIFY_DIR }}
-          key: compiler-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.build }}-${{ inputs.link }}
+          key: compiler-${{ github.run_id }}-${{ inputs.build }}-${{ inputs.link }}-${{ github.run_attempt }}
+          # If only this link is re-run, its progress is from an earlier attempt.
+          restore-keys: compiler-${{ github.run_id }}-${{ inputs.build }}-${{ inputs.link }}-
           fail-on-cache-miss: true
       - name: Build until done, or until this job's time is nearly up
         id: build
@@ -66,7 +68,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.PG_VERIFY_DIR }}
-          key: compiler-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.build }}-${{ steps.next.outputs.link }}
+          key: compiler-${{ github.run_id }}-${{ inputs.build }}-${{ steps.next.outputs.link }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.build.outputs.done == 'true'
         with:
