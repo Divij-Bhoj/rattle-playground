@@ -286,6 +286,7 @@ pg_stage_1() {
 
 pg_stage_2() {
   pg_fresh 2
+  bash "$PLAYGROUND_ROOT/scripts/fetch-crates.sh"
   compile_with_prover build/stage1/bootstrap build/stage2
   build_image
   # shellcheck disable=SC2154 # image comes from steps.sh

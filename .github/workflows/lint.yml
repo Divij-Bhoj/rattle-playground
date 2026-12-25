@@ -50,6 +50,35 @@ jobs:
             echo "error: setup put something in rattle-src/rattle/build" >&2
             exit 1
           fi
+          echo "--- A build that lost Cargo's downloads after stage 0 gets them back"
+          (
+            cd rattle-src/rattle
+            set +u
+            source bootstrap/steps.sh
+            # Stage 0's lock file and downloads, without compiling anything.
+            install -D -m 644 ../antt/Cargo.lock build/cargo/antt/Cargo.lock
+            env -C ../antt cargo fetch --target "$musl" \
+              --config "resolver.lockfile-path='$PWD/build/cargo/antt/Cargo.lock'" \
+              --config "patch.crates-io.mimalloc.path='$PWD/bootstrap/image/for-antt'"
+            before=$(sha256sum build/cargo/antt/Cargo.lock)
+            # Stage 2's offline step, as far as finding its crates.
+            offline() {
+              lay_out_image
+              env -C ../antt cargo fetch --offline --target "$musl" --manifest-path "$PWD/$workspace/Cargo.toml"
+            }
+            CARGO_HOME=$(mktemp -d)
+            export CARGO_HOME
+            if offline > /tmp/out.txt 2>&1; then
+              echo "error: the offline step worked without the crates, so this tests nothing" >&2
+              exit 1
+            fi
+            grep "no matching package" /tmp/out.txt
+            bash ../../scripts/fetch-crates.sh
+            offline
+            require_same_crates "$workspace/Cargo.lock"
+            [ "$before" = "$(sha256sum build/cargo/antt/Cargo.lock)" ]
+          )
+          bash scripts/check-source.sh
           echo "--- Changed source is refused"
           echo "// changed" >> rattle-src/rattle/compiler/limits/src/lib.rt
           for script in check-source setup build; do
