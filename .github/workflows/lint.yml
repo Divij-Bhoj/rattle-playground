@@ -52,6 +52,7 @@ jobs:
           fi
           echo "--- A build that lost Cargo's downloads after stage 0 gets them back"
           (
+            source scripts/config.sh # puts Cargo on the PATH
             cd rattle-src/rattle
             set +u
             source bootstrap/steps.sh
