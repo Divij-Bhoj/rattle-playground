@@ -3,16 +3,13 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help setup fetch check build build-bg progress verify demo lint
+.PHONY: help setup check build build-bg progress verify demo fetch verify-binary lint
 
 help: ## List the commands
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "  make %-10s %s\n", $$1, $$2 }'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "  make %-14s %s\n", $$1, $$2 }'
 
 setup: ## Install the tools and clone Rattle (the dev container does this for you)
 	@bash scripts/setup.sh
-
-fetch: ## Download the prebuilt compiler (setup does this for you)
-	@bash scripts/fetch.sh
 
 check: ## Check that this machine can build Rattle
 	@bash scripts/check-host.sh
@@ -31,6 +28,12 @@ verify: ## Prove the three starter programs and run the demo
 
 demo: ## Run the demo without re-proving anything that hasn't changed
 	@bash scripts/verify.sh --demo
+
+fetch: ## Optional: download an UNOFFICIAL prebuilt compiler instead of building
+	@bash scripts/fetch.sh
+
+verify-binary: ## Rebuild from a fresh clone and compare with the prebuilt one (hours)
+	@bash scripts/verify-binary.sh
 
 lint: ## Lint the scripts and config (what CI runs)
 	@bash scripts/lint.sh

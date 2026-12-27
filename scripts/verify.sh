@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proves the starter programs and runs the demo; --demo only runs the demo.
-# Needs the compiler from `make build`. Building a Rattle crate proves it, so
+# Needs the compiler that `make build` builds from source. Building a Rattle crate proves it, so
 # a passing build means every proof checked.
 
 set -euo pipefail
@@ -8,26 +8,40 @@ set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
 if [ ! -x "$RATTLE_SRC/rattle/build/rattle" ]; then
-  echo "error: there is no compiler yet. Run make fetch to download it, or make build." >&2
+  echo "error: there is no compiler yet. Build it from source with make build-bg." >&2
   exit 1
+fi
+
+bash "$PLAYGROUND_ROOT/scripts/check-source.sh"
+
+# Say whose compiler this is. Anything that build.sh didn't build here counts
+# as someone else's.
+compiler_sha=$(sha256sum "$RATTLE_SRC/rattle/build/rattle" | cut -d ' ' -f 1)
+if [ -f "$BUILT_HERE" ] && [ "$(cat "$BUILT_HERE")" = "$compiler_sha" ]; then
+  origin="built from source on this machine"
+else
+  origin="NOT built on this machine"
+fi
+echo "Compiler: $origin"
+echo "  sha256 $compiler_sha"
+if [ "$origin" = "NOT built on this machine" ]; then
+  cat << 'WARNING'
+
+  WARNING: you are trusting whoever built this compiler. A dishonest one could
+  accept any proof. If verification matters to you, run make build-bg.
+
+WARNING
 fi
 
 cd "$PLAYGROUND_ROOT/starter"
 
 # starter/MODULE.bazel points at ../rattle-src. When PG_RATTLE_SRC moved the
 # checkout, point Bazel at the real one.
-flags=()
+# checked=off: always check Rattle's logic and library here, and never take
+# someone else's proof results for them.
+flags=(--define checked=off)
 if [ "$RATTLE_SRC" != "$PLAYGROUND_ROOT/rattle-src" ]; then
   flags+=("--override_module=rattle=$RATTLE_SRC/rattle")
-fi
-
-# With the released compiler and its proof results, take the logic's and the
-# library's results instead of checking them again: minutes instead of half an
-# hour. Your own programs are always proved. PG_RECHECK=1 checks everything.
-if [ -z "${PG_RECHECK:-}" ] && [ -n "$RATTLE_BIN_SHA256" ] &&
-  [ -n "$(compgen -G "$RATTLE_SRC/rattle/build/checked/*.tar")" ] &&
-  echo "$RATTLE_BIN_SHA256  $RATTLE_SRC/rattle/build/rattle" | sha256sum --check --status; then
-  flags+=(--define checked=take)
 fi
 
 if [ "${1:-}" = --demo ]; then
@@ -35,14 +49,12 @@ if [ "${1:-}" = --demo ]; then
 fi
 
 echo "==> Proving the starter programs"
-if [[ " ${flags[*]} " != *" checked=take "* ]]; then
-  echo "    (The first time also checks Rattle's logic and standard library, which"
-  echo "    takes a while. Later runs only redo what changed.)"
-fi
+echo "    (The first time also checks Rattle's logic and standard library, which"
+echo "    takes about 25 minutes on 4 cores. Later runs only redo what changed.)"
 bazel build "${flags[@]}" //...
 
 echo
-echo "==> All proofs checked. Running the demo:"
+echo "==> All proofs checked, by a compiler $origin. Running the demo:"
 # Bazel's messages go to stderr, so only the demo's own output is captured.
 output=$(bazel run "${flags[@]}" --ui_event_filters=-info --noshow_progress //demo)
 echo "$output"

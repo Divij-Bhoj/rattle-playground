@@ -1,16 +1,16 @@
 name: compiler
 
-# Builds the Rattle compiler that scripts/config.sh pins, from source, on free
-# GitHub runners, checks Rattle's standard library with it, and publishes both
-# with signed build provenance as the release compiler-<commit>.
+# Tests whether the Rattle compiler that scripts/config.sh pins builds
+# reproducibly, and whether the published prebuilt binary is what the source
+# builds. It builds the compiler twice from nothing, on separate runners and in
+# different folders, and fails unless the two are the same file, and the same
+# file as the published one.
 #
-# The build takes about 7 hours on a free runner, and a job may run for 6, so
-# it runs as a chain of jobs. Each one restores the last one's progress from
-# the cache, builds until shortly before its limit, and saves it again;
-# scripts/build.sh resumes where the last one stopped.
+# If nothing is published for the pinned commit yet, it publishes build a, with
+# the logs and tool versions of both builds.
 #
-# If the release already exists, this checks that the build reproduced it
-# byte for byte, and adds provenance for those same bytes.
+# A build takes 4 to 7 hours on a free runner, and a job may run for 6, so each
+# build is a chain of jobs that resume.
 
 on:
   workflow_dispatch:
@@ -21,116 +21,112 @@ permissions:
 concurrency:
   group: compiler
 
-env:
-  # Build from source here; never download the release this makes.
-  PG_NO_FETCH: 1
-
 jobs:
-  # compiler-step.yml sets PG_NO_FETCH too: env doesn't reach a called workflow.
-  build-1:
+  a-1:
     uses: ./.github/workflows/compiler-step.yml
     with:
+      build: a
       link: 1
-  build-2:
-    needs: build-1
+  a-2:
+    needs: a-1
+    if: ${{ !cancelled() && needs.a-1.result == 'success' && needs.a-1.outputs.done != 'true' }}
     uses: ./.github/workflows/compiler-step.yml
     with:
+      build: a
       link: 2
-  build-3:
-    needs: build-2
+  a-3:
+    needs: a-2
+    if: ${{ !cancelled() && needs.a-2.result == 'success' && needs.a-2.outputs.done != 'true' }}
     uses: ./.github/workflows/compiler-step.yml
     with:
+      build: a
+      link: 3
+  b-1:
+    uses: ./.github/workflows/compiler-step.yml
+    with:
+      build: b
+      link: 1
+  b-2:
+    needs: b-1
+    if: ${{ !cancelled() && needs.b-1.result == 'success' && needs.b-1.outputs.done != 'true' }}
+    uses: ./.github/workflows/compiler-step.yml
+    with:
+      build: b
+      link: 2
+  b-3:
+    needs: b-2
+    if: ${{ !cancelled() && needs.b-2.result == 'success' && needs.b-2.outputs.done != 'true' }}
+    uses: ./.github/workflows/compiler-step.yml
+    with:
+      build: b
       link: 3
 
-  pack:
-    name: Check the library and pack its proof results
-    needs: build-3
+  compare:
+    name: Compare the two builds
+    needs: [a-1, a-2, a-3, b-1, b-2, b-3]
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 355
     steps:
-      - uses: actions/checkout@v4
-      - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-      - name: Set up
-        run: bash scripts/setup.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: rattle
-          path: rattle-src/rattle/build
-      - name: Run Rattle's bootstrap/pack-checked.sh
-        working-directory: rattle-src/rattle
+          path: builds
+          pattern: rattle-*
+      - name: Both builds have to be the same file
         run: |
-          chmod +x build/rattle
-          export PATH=$HOME/.local/bin:$PATH
-          bash bootstrap/pack-checked.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: checked
-          path: rattle-src/rattle/build/checked.tar.gz
-          if-no-files-found: error
+          sha256sum builds/rattle-a/rattle builds/rattle-b/rattle | tee -a "$GITHUB_STEP_SUMMARY"
+          cmp builds/rattle-a/rattle builds/rattle-b/rattle
+          echo "Two clean builds gave the same bytes." | tee -a "$GITHUB_STEP_SUMMARY"
 
-  release:
-    name: Publish with build provenance
-    needs: pack
+  attest:
+    name: Sign the provenance, and publish if nothing is published yet
+    needs: compare
+    if: ${{ !cancelled() && needs.compare.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          name: rattle-a
           path: dist
-          pattern: "{rattle,checked}"
-          merge-multiple: true
-      - name: Compare with the release, if there is one
-        id: compare
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          source scripts/config.sh
-          (cd dist && sha256sum rattle checked.tar.gz | tee SHA256SUMS)
-          if gh release view "$PG_RELEASE_TAG" > /dev/null 2>&1; then
-            mkdir released
-            gh release download "$PG_RELEASE_TAG" -p SHA256SUMS -D released
-            if diff released/SHA256SUMS dist/SHA256SUMS; then
-              echo "This run reproduced the release byte for byte."
-              echo "exists=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "error: this build differs from the release $PG_RELEASE_TAG" >&2
-              exit 1
-            fi
-          fi
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          subject-path: |
-            dist/rattle
-            dist/checked.tar.gz
-      - name: Publish the release, or note the reproduction
+          path: logs
+          pattern: log-*
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/rattle
+      - name: Publish, if this commit has no release yet
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           source scripts/config.sh
-          run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
-          if [ "${{ steps.compare.outputs.exists }}" = true ]; then
-            notes=$(gh release view "$PG_RELEASE_TAG" --json body --jq .body)
-            printf '%s\n\nReproduced from source, with signed provenance, by [this workflow run](%s).\n' \
-              "$notes" "$run_url" | gh release edit "$PG_RELEASE_TAG" --notes-file -
+          if gh release view "$PG_RELEASE_TAG" > /dev/null 2>&1; then
+            echo "$PG_RELEASE_TAG exists, and both builds matched its binary."
             exit 0
           fi
+          run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          (cd dist && sha256sum rattle > SHA256SUMS)
+          tar -czf dist/build-logs.tar.gz logs
           for f in LICENSE NOTICE; do
             curl -sSfL -o "dist/RATTLE-$f" "https://raw.githubusercontent.com/anthropics/rattle/$RATTLE_COMMIT/$f"
           done
           {
-            echo "The Rattle compiler at anthropics/rattle@$RATTLE_COMMIT, built from source by"
-            echo "[this workflow run]($run_url), with the library's proof results from"
-            echo "Rattle's bootstrap/pack-checked.sh. Unofficial: not made or endorsed by Anthropic."
-            echo "Rattle is Apache-2.0; see RATTLE-LICENSE and RATTLE-NOTICE."
+            echo "**Optional, unofficial prebuilt binary, for convenience only.** It is not from"
+            echo "Anthropic and not part of the trust chain. If verification matters to you,"
+            echo "build from source."
+            echo
+            echo "Built twice from clean, with the same result, from anthropics/rattle@$RATTLE_COMMIT"
+            echo "by [this workflow run]($run_url). To check it yourself: \`scripts/verify-binary.sh\`."
             echo
             echo '```'
             cat dist/SHA256SUMS
+            echo
+            cat "$(find logs -path '*log-a-*' -name toolchain.txt | sort | tail -n 1)"
             echo '```'
           } > notes.md
-          gh release create "$PG_RELEASE_TAG" dist/* --title "Rattle compiler ${RATTLE_COMMIT:0:7}" \
+          gh release create "$PG_RELEASE_TAG" dist/* --latest=false --title "Prebuilt compiler ${RATTLE_COMMIT:0:7} (optional, unofficial)" \
             --notes-file notes.md --target "$GITHUB_SHA"

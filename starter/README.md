@@ -16,7 +16,8 @@ crates and then runs `demo/`, which prints what each function returns.
 > [!NOTE]
 > All three proofs check, and the demo prints `demo/expected.txt`, with the
 > pinned compiler, on a desktop and in a free codespace. The first
-> `make verify` in a fresh codespace takes about 3 minutes.
+> `make verify` takes about 25 minutes there, since it also checks Rattle's
+> logic and standard library.
 
 ## 1. `max_of_two`: your first contract
 

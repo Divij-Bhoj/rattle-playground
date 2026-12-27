@@ -1,64 +1,55 @@
 #!/usr/bin/env bash
-# Downloads the prebuilt Rattle compiler and the library's proof results, so
-# you can prove programs in minutes instead of building the compiler for hours.
-# Both are checked against the sha256 sums pinned in scripts/config.sh.
+# Optional, for convenience only: downloads this repository's prebuilt Rattle
+# compiler, to look around without building it for hours. Nothing runs this
+# unless you do (`make fetch`).
 #
-# They come from this repository's releases, built from source in public CI
-# (.github/workflows/compiler.yml). To check that yourself:
-#   gh attestation verify rattle-src/rattle/build/rattle -R Divij-Bhoj/rattle-playground
-# or rebuild it from source with `make build`, which ends by comparing sums.
+# The binary is unofficial and not part of the trust chain. The sha256 in
+# scripts/config.sh only shows that the download is the file that this
+# repository published, not that the file is honest. To check that, rebuild it:
+# scripts/verify-binary.sh. See BUILD_PROVENANCE.md.
 
 set -euo pipefail
 # shellcheck source=scripts/config.sh
 source "$(dirname "$0")/config.sh"
 
 build=$RATTLE_SRC/rattle/build
-url=https://github.com/$PG_RELEASE_REPO/releases/download/$PG_RELEASE_TAG
 
-if [ -n "${PG_NO_FETCH:-}" ]; then
-  echo "PG_NO_FETCH is set, so nothing is downloaded."
+cat << 'EOT'
+WARNING: this downloads an UNOFFICIAL prebuilt compiler.
+
+  It is not from Anthropic, and it is not part of the trust chain. You would be
+  trusting this repository's owner and the machine that built it. A dishonest
+  compiler could print "verified" for anything.
+  If verification matters to you, build from source instead: make build-bg
+
+EOT
+
+if [ -z "$RATTLE_BIN_SHA256" ]; then
+  echo "error: no prebuilt compiler is published for Rattle ${RATTLE_COMMIT:0:7}. Run make build-bg." >&2
+  exit 1
+fi
+bash "$PLAYGROUND_ROOT/scripts/check-source.sh"
+
+if echo "$RATTLE_BIN_SHA256  $build/rattle" | sha256sum --check --status 2> /dev/null; then
+  echo "A compiler with the published sha256 is already in place."
   exit 0
 fi
-if [ -z "$RATTLE_BIN_SHA256" ] || [ -z "$RATTLE_CHECKED_SHA256" ]; then
-  echo "There is no prebuilt compiler for Rattle ${RATTLE_COMMIT:0:7} yet. Run make build to build it."
-  exit 0
+if [ -e "$build/rattle" ] || [ -f "$STATE_DIR/stage-0.done" ]; then
+  echo "error: there is already a compiler or a build in $build." >&2
+  echo "This won't replace your own build with a download." >&2
+  exit 1
 fi
-if [ ! -d "$RATTLE_SRC/rattle" ]; then
-  echo "error: Rattle isn't cloned yet. Run make setup first." >&2
+
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+echo "Downloading 112 MB from the release $PG_RELEASE_TAG of $PG_RELEASE_REPO."
+curl -sSfL --retry 3 -o "$tmp" \
+  "https://github.com/$PG_RELEASE_REPO/releases/download/$PG_RELEASE_TAG/rattle"
+if ! echo "$RATTLE_BIN_SHA256  $tmp" | sha256sum --check --status; then
+  echo "error: the download doesn't match the sha256 in scripts/config.sh, so it was thrown away." >&2
   exit 1
 fi
 mkdir -p "$build"
-
-# download NAME SHA256 DEST: fetches NAME from the release and checks it.
-download() {
-  local tmp
-  tmp=$(mktemp)
-  # shellcheck disable=SC2064 # Expand now: tmp is local.
-  trap "rm -f '$tmp'" RETURN
-  curl -sSfL --retry 3 -o "$tmp" "$url/$1"
-  if ! echo "$2  $tmp" | sha256sum --check --status; then
-    echo "error: $1 from $url doesn't match the sha256 in scripts/config.sh" >&2
-    return 1
-  fi
-  install -m "${4:-644}" "$tmp" "$3"
-}
-
-if echo "$RATTLE_BIN_SHA256  $build/rattle" | sha256sum --check --status 2> /dev/null; then
-  echo "The compiler is already in place."
-else
-  echo "Downloading the Rattle compiler (110 MB)."
-  download rattle "$RATTLE_BIN_SHA256" "$build/rattle" 755
-fi
-
-if [ -f "$build/checked/.sha256" ] && [ "$(cat "$build/checked/.sha256")" = "$RATTLE_CHECKED_SHA256" ]; then
-  echo "The library's proof results are already in place."
-else
-  echo "Downloading the proof results for Rattle's library (570 MB)."
-  download checked.tar.gz "$RATTLE_CHECKED_SHA256" "$build/checked.tar.gz"
-  rm -rf "$build/checked"
-  tar -xzf "$build/checked.tar.gz" -C "$build"
-  rm -f "$build/checked.tar.gz"
-  echo "$RATTLE_CHECKED_SHA256" > "$build/checked/.sha256"
-fi
-
-echo "Done: the compiler is $build/rattle (sha256 ${RATTLE_BIN_SHA256:0:16}...)."
+install -m 755 "$tmp" "$build/rattle"
+echo "Installed the prebuilt compiler (sha256 $RATTLE_BIN_SHA256)."
+echo "make verify will remind you that it wasn't built on this machine."

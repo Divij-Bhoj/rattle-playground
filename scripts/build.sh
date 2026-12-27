@@ -88,8 +88,7 @@ if ! bash "$PLAYGROUND_ROOT/scripts/check-host.sh" --build; then
   echo "PG_FORCE=1: building anyway."
 fi
 
-[ "$(git -C "$RATTLE_SRC" rev-parse HEAD)" = "$RATTLE_COMMIT" ] ||
-  pg_die "rattle-src/ is not at the pinned commit. Run make setup."
+bash "$PLAYGROUND_ROOT/scripts/check-source.sh" || pg_die "not building from unverified source (see above)."
 
 if [ -f "$STATE_DIR/commit" ] && [ "$(cat "$STATE_DIR/commit")" != "$RATTLE_COMMIT" ]; then
   pg_die "the stages in .playground/ are from another Rattle commit. Start over with:
@@ -287,6 +286,7 @@ pg_stage_1() {
 
 pg_stage_2() {
   pg_fresh 2
+  bash "$PLAYGROUND_ROOT/scripts/fetch-crates.sh"
   compile_with_prover build/stage1/bootstrap build/stage2
   build_image
   # shellcheck disable=SC2154 # image comes from steps.sh
@@ -313,12 +313,13 @@ pg_stage_final() {
   install build/stage5/rattle build/rattle
   echo "Stages 4 and 5 are equal. The compiler is rattle-src/rattle/build/rattle, and no theorem covers it."
   sha256sum build/rattle
+  sha256sum build/rattle | cut -d ' ' -f 1 > "$BUILT_HERE"
   if [ -n "$RATTLE_BIN_SHA256" ]; then
     if echo "$RATTLE_BIN_SHA256  build/rattle" | sha256sum --check --status; then
-      echo "It matches the released compiler byte for byte: you have reproduced it from source."
+      echo "This has the same sha256 as the optional prebuilt binary, so you have reproduced that too."
     else
-      echo "It differs from the released compiler ($RATTLE_BIN_SHA256)."
-      echo "Please open an issue with this log: builds are meant to be reproducible."
+      echo "Your build differs from this repository's optional prebuilt binary, whose sha256 is"
+      echo "$RATTLE_BIN_SHA256. Trust yours, not that one, and please open an issue."
     fi
   fi
 }
@@ -335,8 +336,7 @@ declare -A PG_ABOUT=(
 
 if ! pg_done 0; then
   if [ -n "$RATTLE_BIN_SHA256" ] && echo "$RATTLE_BIN_SHA256  build/rattle" | sha256sum --check --status 2> /dev/null; then
-    echo "You already have the released compiler, so make verify works now. This"
-    echo "builds it again from source and checks that you get the same bytes."
+    echo "Removing the prebuilt compiler that is here, to build it from source instead."
   fi
   rm -f build/rattle
 fi

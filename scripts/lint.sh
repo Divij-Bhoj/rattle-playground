@@ -42,6 +42,7 @@ done
 echo "pins"
 # shellcheck source=scripts/config.sh
 source scripts/config.sh
+[[ $RATTLE_REPO == https://github.com/anthropics/rattle.git ]] || die "RATTLE_REPO is not the official repository"
 [[ $RATTLE_COMMIT =~ ^[0-9a-f]{40}$ ]] || die "RATTLE_COMMIT is not a full sha"
 [[ $RATTLE_BOOTSTRAP_SHA256 =~ ^[0-9a-f]{64}$ ]] || die "bad RATTLE_BOOTSTRAP_SHA256"
 [[ $BAZELISK_SHA256 =~ ^[0-9a-f]{64}$ ]] || die "bad BAZELISK_SHA256"

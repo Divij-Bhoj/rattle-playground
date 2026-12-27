@@ -13,7 +13,7 @@ body:
       label: Where did it go wrong?
       options:
         - Opening the codespace (setup)
-        - make fetch
+        - make fetch or make verify-binary (the optional prebuilt binary)
         - make build
         - make verify or make demo
         - A starter exercise

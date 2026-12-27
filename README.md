@@ -3,11 +3,10 @@
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Divij-Bhoj/rattle-playground)
 [![lint](https://github.com/Divij-Bhoj/rattle-playground/actions/workflows/lint.yml/badge.svg)](https://github.com/Divij-Bhoj/rattle-playground/actions/workflows/lint.yml)
 
-**Prove your first [Rattle](https://github.com/anthropics/rattle) program in
-your browser, for free, in about 10 minutes.** No 32 GB machine, no
-6-hour compiler build: one click opens a free GitHub Codespace with a
-prebuilt, reproducible Rattle compiler and three starter programs to prove,
-break and fix.
+Build [Rattle](https://github.com/anthropics/rattle) from Anthropic's source in
+a free GitHub Codespace, then prove, break and fix three small programs with
+it. The build takes about 7½ hours on the free machine, can stop and resume,
+and uses about a quarter of a month's free quota.
 
 ```rust
 #[total]
@@ -36,21 +35,41 @@ especially when AI models write and prove most of the code.
 
 ## Quick start
 
-1. Click **Open in GitHub Codespaces** above, then **Create codespace**. It
-   picks the 4-core machine, which free accounts can use. Setup takes
-   about 4 minutes: it installs the tools, clones Rattle at a pinned commit, and
-   downloads the prebuilt compiler.
-2. In the terminal:
+This builds the compiler from the official
+[anthropics/rattle](https://github.com/anthropics/rattle) source, at commit
+[`3237c1496bb7566637d2bacf51c67d8c984d4e56`](https://github.com/anthropics/rattle/commit/3237c1496bb7566637d2bacf51c67d8c984d4e56).
+
+1. Set your codespace idle timeout to **240 minutes**, the maximum, at
+   [github.com/settings/codespaces](https://github.com/settings/codespaces).
+   The default is 30 minutes, which would stop the build early.
+2. Click **Open in GitHub Codespaces** above, then **Create codespace**. It
+   picks the 4-core machine, which free accounts can use. Setup takes a few
+   minutes: it installs the tools and clones Rattle. It stops with an error
+   unless the source is exactly that commit from the official repository, with
+   no changed files. It doesn't download a compiler.
+3. In the terminal:
+
+   ```bash
+   make build-bg   # build the compiler in the background
+   make progress   # follow it; Ctrl-C stops following, not the build
+   ```
+
+   It takes about 7½ hours, longer than the idle timeout, so expect the
+   codespace to stop at least once. Open it again and run `make build-bg`:
+   finished stages are skipped.
+4. When it's done:
 
    ```bash
    make verify
    ```
 
-   This proves the three starter programs and runs a demo that calls them.
-   It took 3 minutes in a fresh free codespace:
+   The first run checks Rattle's logic and standard library too, which takes
+   about 25 minutes. Then it proves the three starter programs and runs a demo
+   that calls them:
 
    ```text
-   ==> All proofs checked. Running the demo:
+   Compiler: built from source on this machine
+   ...
    max(3, 7) = 7
    max(200, 9) = 200
    safe_get(values, 2) = Some(30)
@@ -59,78 +78,62 @@ especially when AI models write and prove most of the code.
    binary_search(values, 35) = None
    ```
 
-3. Now break something. In `starter/max_of_two/src/lib.rt`, swap the branches
+5. Now break something. In `starter/max_of_two/src/lib.rt`, swap the branches
    to `if x < y { x } else { y }` and run `make verify` again. Rattle refuses
-   to build it, and shows you the goal it couldn't prove:
+   to build it, and shows the goal it couldn't prove:
 
    ```text
    error: change the statement, or bring in a hypothesis that rules out the
-values shown — `grind_qf`: the goal does not follow.
-  --> max_of_two/proofs/Lib.antt:20:72
-      The hypotheses hold, and the goal fails, where it asks for
-      `max-ensures-as-written ... known.if-x-y.value`
-      at `larger known.args.x known.args.y` = `2`, `known.if-x-y.value` = `0`,
-      `known.args.y` = `2`, ... `known.args.x` = `0`
+   values shown — `grind_qf`: the goal does not follow.
+     --> max_of_two/proofs/Lib.antt:20:72
+         The hypotheses hold, and the goal fails, where it asks for
+         `max-ensures-as-written ... known.if-x-y.value`
+         at `larger known.args.x known.args.y` = `2`, `known.if-x-y.value` = `0`,
+         `known.args.y` = `2`, ... `known.args.x` = `0`
    ```
 
    Put it back, and it builds again. [`starter/README.md`](starter/README.md)
    walks through all three programs and has exercises.
-4. **Delete the codespace when you are done**, at
+6. **Delete the codespace when you are done**, at
    [github.com/codespaces](https://github.com/codespaces), so it stops using
    your free storage.
 
 `make help` lists every command.
 
-## Can I trust the prebuilt compiler?
+## Trust model
 
-You don't have to. Three ways to check it:
+A proof checker is only worth as much as the program that says "proved". This
+is what you trust on each path.
 
-- **It's built in public.** The [compiler workflow](.github/workflows/compiler.yml)
-  builds it from Rattle's source on GitHub's runners and signs
-  [build provenance](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)
-  for it. Check that signature with:
+**If you build from source:**
 
-  ```bash
-  gh attestation verify rattle-src/rattle/build/rattle -R Divij-Bhoj/rattle-playground
-  ```
+- **Anthropic's repository** at the pinned commit.
+- **What Rattle itself trusts.** Its README says that "the frontend's compilation
+  of Rattle source to MIR is trusted", so a bug there can prove a different
+  program than the one you wrote. It also trusts AnTT (the proof checker, which
+  is not itself verified), the definitions and the machine model, and the
+  finished `rattle` executable, which no theorem covers. The full list, with
+  known holes, is in Rattle's
+  [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md).
+- **The toolchain**: rustup and the pinned Rust nightly, crates.io, Bazelisk,
+  Bazel and the modules it downloads, gcc, and the dev container's Ubuntu image.
+- **GitHub Codespaces**, or whatever machine you build on.
+- **This repository's scripts.** `scripts/build.sh` runs the steps of Rattle's
+  `bootstrap.sh`, so that a stopped build can resume and fit in 16 GB. It
+  is about 400 lines of Bash that you can read. To leave it out, on a machine
+  with 32 GB of memory, run
+  [Rattle's own bootstrap](#without-this-repositorys-scripts).
 
-- **It's reproducible.** Rattle's bootstrap builds the compiler with itself
-  until two builds match byte for byte, so every machine should get the same
-  file. So far:
+**If you use the prebuilt binary:** all of the above, plus **me**
+([@Divij-Bhoj](https://github.com/Divij-Bhoj), the owner of this repository) **and
+the machine that built it**, unless you
+[reproduce its sha256 yourself](#check-the-binary-yourself). A dishonest compiler
+could print "verified" for anything, and `make verify` could not tell.
 
-  | Where | sha256 of `build/rattle` |
-  |---|---|
-  | Desktop PC, 12 cores | `f33002fbf311d44a…fdc35747e0` |
-  | Free codespace, 4 cores, built over two days | `f33002fbf311d44a…fdc35747e0` |
-  | GitHub Actions ([compiler workflow](.github/workflows/compiler.yml)) | listed in the release |
+The contracts matter on both paths. A proof shows that a program meets its
+contract, not that the contract says what you meant.
 
-- **Rebuild it yourself.** `make build-bg` builds it from source in the same
-  codespace (about 7½ hours on the free machine; see below) and tells you
-  whether you got the same bytes.
-
-`make verify` also takes the proof results for Rattle's logic and standard
-library from the release, instead of re-checking them: 3 minutes instead
-of about 25 on the free machine. Your own programs are always proved.
-`PG_RECHECK=1 make verify` checks everything.
-
-## Building the compiler from source
-
-You don't need this to use the playground. It's for checking the release, or
-for trying a Rattle commit that has no release yet.
-
-1. Set your codespace idle timeout to the maximum first, at
-   [github.com/settings/codespaces](https://github.com/settings/codespaces):
-   **240 minutes**. The default (30 minutes) can stop the build.
-2. Then:
-
-   ```bash
-   make check      # is this machine big enough?
-   make build-bg   # build the compiler in the background
-   make progress   # follow it; Ctrl-C stops following, not the build
-   ```
-
-3. If the codespace stops partway, open it again and run `make build-bg`.
-   Finished stages are skipped.
+## Building from source
 
 Rattle's own README asks for 32 GiB of memory, which free accounts can't get.
 On machines with less than 30 GiB, `make build` switches to **low-memory
@@ -153,13 +156,28 @@ on the 4-core machine) and **15 GB-months** of storage.
 
 | | Core-hours | Share of a free month |
 |---|---|---|
-| Trying the starter programs for an hour | 4 | 3% |
 | Building the compiler from source | about 30 | 25% |
+| The first `make verify` | about 2 | 2% |
+| Each further hour with the starter programs | 4 | 3% |
 
 A personal account's default spending limit is $0, so GitHub stops your
 codespaces when the quota runs out instead of charging you. If you have ever
 raised that limit, check it first. See your usage at
 [github.com/settings/billing](https://github.com/settings/billing).
+
+### Without this repository's scripts
+
+These are Rattle's own instructions, at the same commit. They need 32 GB of
+memory, rustup and gcc, and a run can't be resumed:
+
+```bash
+git clone https://github.com/anthropics/rattle.git && cd rattle
+git checkout 3237c1496bb7566637d2bacf51c67d8c984d4e56
+git rev-parse HEAD   # has to print the same hash
+cd rattle
+(cd ../antt && rustup target add x86_64-unknown-linux-musl)
+./bootstrap.sh
+```
 
 ### How resuming works
 
@@ -180,13 +198,60 @@ shows which stages are done. The script checks the checksum of Rattle's
 `bootstrap.sh` and refuses to run if the pinned commit is changed without
 updating it, since its stage list must match Rattle's.
 
+## Optional: prebuilt binary (convenience only)
+
+> [!WARNING]
+> This binary is **not official** and **not part of the trust chain**. It comes
+> from this repository's owner, not from Anthropic. If verification matters to
+> you, build from source.
+
+If you only want to look around before spending hours on a build:
+
+```bash
+make fetch    # download the prebuilt compiler
+```
+
+Setup, `make build` and `make verify` never download it. While you use it,
+`make verify` says that the compiler was not built on your machine. To go back
+to a build of your own, run `make build-bg`, which removes it.
+
+The script checks the download against the sha256 in `scripts/config.sh`. That
+only shows that you got the file that I published, not that the file is honest.
+
+### Check the binary yourself
+
+```bash
+make verify-binary
+```
+
+This builds Rattle from a fresh clone, downloads the published binary without
+running it, and compares the two. It takes as long as a build, and resumes if it
+is stopped.
+
+[BUILD_PROVENANCE.md](BUILD_PROVENANCE.md) records the binary's sha256, the
+Rattle commit, the tool versions and the commands that built it.
+
+### Is the build reproducible?
+
+So far, yes. On 25 December 2026, two clean builds of the pinned commit, on separate
+GitHub Actions runners and in different folders, gave the same file, and it is
+the published one:
+[CI run 51746449123](https://github.com/Divij-Bhoj/rattle-playground/actions/runs/51746449123),
+sha256 `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`.
+
+What that doesn't show: I started every build so far, and nobody independent has
+reproduced it. Every build used the same Rust toolchain and this repository's
+`scripts/build.sh`. I haven't compared it with a run of Rattle's own
+`bootstrap.sh`, which needs 32 GB of memory.
+
 ## Troubleshooting
 
 | Problem | What to do |
 |---|---|
 | "no machine types are available" when creating the codespace | Your account can't use the 4-core machine. Try **New with options** to see which machine types it offers; Rattle needs 16 GB of memory to run. |
-| `make verify` says there is no compiler | The download during setup failed. Run `make fetch`. |
-| `make fetch` says a file doesn't match its sha256 | Don't use it. Open an issue; `make build` builds the compiler from source instead. |
+| Setup or the build says "this is not the official Rattle source" | Something in `rattle-src/` differs from the pinned commit. The message says what. Move the folder away and run `make setup`. |
+| `make verify` says there is no compiler | Build it with `make build-bg`. |
+| `make fetch` or `make verify-binary` reports a mismatch | Don't use the prebuilt binary, and please open an issue. Building from source doesn't depend on it. |
 | A starter proof fails after you changed it | That's the point! The build prints each goal it couldn't prove, with what is known. See [starter/README.md](starter/README.md#when-a-proof-fails). |
 | The build dies with `Killed` or exit code 137 | It ran out of memory. Re-run it with fewer jobs: `PG_JOBS=1 make build-bg`. |
 | The codespace stopped during the build | Open it again and run `make build-bg`. Finished stages are skipped. |
@@ -200,33 +265,38 @@ Problems with Rattle itself belong [upstream](https://github.com/anthropics/ratt
 ## What CI checks
 
 - **Every push:** [lint](.github/workflows/lint.yml) checks the shell scripts
-  (shellcheck, shfmt), the dev container config and the pinned versions. Run
-  `make lint` to do the same locally.
+  (shellcheck, shfmt), the dev container config, and that the pinned commit is on
+  `anthropics/rattle`'s main branch. It runs the setup in the dev container's
+  image, and checks that setup and the build refuse changed source.
 - **By hand, per Rattle commit:** the [compiler workflow](.github/workflows/compiler.yml)
-  builds the compiler from source, checks Rattle's standard library with it,
-  and publishes both with signed provenance.
+  builds the compiler twice from clean, and fails unless both builds and the
+  published binary are the same file.
 
-CI does not prove the starter programs on every push; `make verify` does.
+CI does not prove the starter programs; `make verify` does.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
 | `.devcontainer/` | The Codespaces config |
-| `scripts/config.sh` | Pins: the Rattle commit, Bazelisk, the release, and their checksums |
-| `scripts/setup.sh` | Installs the tools, clones Rattle, downloads the compiler |
-| `scripts/fetch.sh` | Downloads and checks the prebuilt compiler |
+| `scripts/config.sh` | Pins: the Rattle commit, Bazelisk, and their checksums |
+| `scripts/setup.sh` | Installs the tools and clones Rattle |
+| `scripts/check-source.sh` | Stops unless Rattle's source is exactly the pinned commit |
 | `scripts/check-host.sh` | Checks CPU, memory, disk and tools |
 | `scripts/build.sh` | The resumable, staged build from source |
+| `scripts/fetch-crates.sh` | Gets Cargo's downloads again if a resumed build lost them |
 | `scripts/verify.sh` | Proves the starter programs and runs the demo |
+| `scripts/fetch.sh` | Optional: downloads the prebuilt binary |
+| `scripts/verify-binary.sh` | Rebuilds from source and compares with the prebuilt binary |
+| `BUILD_PROVENANCE.md` | How the prebuilt binary was built |
 | `starter/` | The starter programs |
 
 ## Credits and license
 
 [Rattle](https://github.com/anthropics/rattle) is © 2026 Anthropic PBC,
 licensed under the Apache License 2.0. This repository does not include
-Rattle's source; it clones it at a pinned commit. The prebuilt compiler in
-this repository's releases is built from that source, unmodified, and ships
+Rattle's source; it clones it at a pinned commit. The optional prebuilt binary
+in this repository's releases is built from that source, unmodified, and comes
 with Rattle's license and notice. `starter/max_of_two` is adapted from Rattle's
 `tests/programs/separate/a`. See [NOTICE](NOTICE).
 
